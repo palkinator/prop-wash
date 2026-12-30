@@ -1,0 +1,58 @@
+// What the drone can hit or fly into: the ground, solid things and leaves. Also the wind. No Godot here, see Core.cs.
+namespace Wash {
+  using System; using System.Collections.Generic;
+
+  public enum Stuff { Grass, Wood, Metal, Fabric, Straw, Rubber, Stone }
+  public struct Touch { public V3 N; public double D; public Stuff On; } // N: away from the surface, D: distance, negative inside
+
+  public class Solid { // capsule from A to B, or a box
+    public bool IsBox; public V3 A, B, Half; public double R; public Pose At; public Stuff On; public V3 Lo, Hi;
+    public static Solid Rod(V3 a, V3 b, double r, Stuff on) { V3 e = new V3(r, r, r); return new Solid { A = a, B = b, R = r, On = on, Lo = V3.Min(a, b) - e, Hi = V3.Max(a, b) + e }; }
+    public static Solid Box(Pose at, V3 half, Stuff on) {
+      V3 x = at.X*half.X, y = at.Y*half.Y, z = at.Z*half.Z, e = new V3(Math.Abs(x.X) + Math.Abs(y.X) + Math.Abs(z.X), Math.Abs(x.Y) + Math.Abs(y.Y) + Math.Abs(z.Y), Math.Abs(x.Z) + Math.Abs(y.Z) + Math.Abs(z.Z));
+      return new Solid { IsBox = true, At = at, Half = half, On = on, Lo = at.P - e, Hi = at.P + e };
+    }
+    public double Dist(V3 p, out V3 n) {
+      if (!IsBox) { V3 d = B - A, q = p - A; double l = d.Len2, t = l < 1e-12 ? 0 : Math.Clamp(q.Dot(d)/l, 0, 1); V3 g = q - d*t; double m = g.Len; n = m < 1e-9 ? d.Perp : g/m; return m - R; }
+      V3 c = At.Inv*p, h = Half, o = new V3(Math.Max(Math.Abs(c.X) - h.X, 0), Math.Max(Math.Abs(c.Y) - h.Y, 0), Math.Max(Math.Abs(c.Z) - h.Z, 0)); double far = o.Len;
+      if (far > 1e-9) { n = At.R*(new V3(o.X*Math.Sign(c.X), o.Y*Math.Sign(c.Y), o.Z*Math.Sign(c.Z))/far); return far; }
+      double ix = h.X - Math.Abs(c.X), iy = h.Y - Math.Abs(c.Y), iz = h.Z - Math.Abs(c.Z); // inside: the nearest face
+      if (ix <= iy && ix <= iz) { n = At.X*(c.X < 0 ? -1 : 1); return -ix; } if (iy <= iz) { n = At.Y*(c.Y < 0 ? -1 : 1); return -iy; } n = At.Z*(c.Z < 0 ? -1 : 1); return -iz;
+    }
+  }
+  public struct Leaves { public V3 P; public double R, Thick; } // ball of twigs and leaves: slows the drone down and tangles the props
+
+  public class World {
+    public readonly List<Solid> Solids = new List<Solid>(); public readonly List<Leaves> Green = new List<Leaves>();
+    public virtual double Ground(double x, double y) { return 0; }
+    public V3 GroundN(double x, double y) { const double e = 0.05; return new V3(Ground(x - e, y) - Ground(x + e, y), Ground(x, y - e) - Ground(x, y + e), 2*e).Unit; }
+
+    // ---------- finding what is near: a grid of 6 m squares ----------
+    const double Cell = 6; readonly Dictionary<long, List<Solid>> solid = new Dictionary<long, List<Solid>>(); readonly Dictionary<long, List<Leaves>> green = new Dictionary<long, List<Leaves>>();
+    static readonly List<Solid> none = new List<Solid>(); static readonly List<Leaves> bare = new List<Leaves>();
+    static int C(double v) { return (int)Math.Floor(v/Cell); } static long Key(int x, int y) { return ((long)x << 32) ^ (uint)y; }
+    public void Index() { // call once after everything has been added; things reach half a metre into the neighbouring squares
+      const double m = 0.5; solid.Clear(); green.Clear();
+      foreach (var s in Solids) for (int x = C(s.Lo.X - m); x <= C(s.Hi.X + m); x++) for (int y = C(s.Lo.Y - m); y <= C(s.Hi.Y + m); y++) { List<Solid> l; if (!solid.TryGetValue(Key(x, y), out l)) solid[Key(x, y)] = l = new List<Solid>(); l.Add(s); }
+      foreach (var g in Green) for (int x = C(g.P.X - g.R - m); x <= C(g.P.X + g.R + m); x++) for (int y = C(g.P.Y - g.R - m); y <= C(g.P.Y + g.R + m); y++) { List<Leaves> l; if (!green.TryGetValue(Key(x, y), out l)) green[Key(x, y)] = l = new List<Leaves>(); l.Add(g); }
+    }
+    // things that come and go with a course; Solids itself stays as it was built
+    public void Put(List<Solid> more) { const double m = 0.5; foreach (var s in more) for (int x = C(s.Lo.X - m); x <= C(s.Hi.X + m); x++) for (int y = C(s.Lo.Y - m); y <= C(s.Hi.Y + m); y++) { List<Solid> l; if (!solid.TryGetValue(Key(x, y), out l)) solid[Key(x, y)] = l = new List<Solid>(); l.Add(s); } }
+    public void Take(List<Solid> gone) { const double m = 0.5; foreach (var s in gone) for (int x = C(s.Lo.X - m); x <= C(s.Hi.X + m); x++) for (int y = C(s.Lo.Y - m); y <= C(s.Hi.Y + m); y++) { List<Solid> l; if (solid.TryGetValue(Key(x, y), out l)) l.Remove(s); } }
+    public List<Solid> SolidsAt(V3 p) { List<Solid> l; return solid.TryGetValue(Key(C(p.X), C(p.Y)), out l) ? l : none; }
+    public List<Leaves> GreenAt(V3 p) { List<Leaves> l; return green.TryGetValue(Key(C(p.X), C(p.Y)), out l) ? l : bare; }
+    public double Clear(V3 p) { double d = p.Z - Ground(p.X, p.Y); V3 n; foreach (var s in SolidsAt(p)) d = Math.Min(d, s.Dist(p, out n)); return d; } // exact only up to half a metre
+    // is the straight line between two points free, for the radio picture: metres of wood and leaves in the way
+    public double Blocked(V3 a, V3 b) { double sum = 0, l = (b - a).Len; int n = (int)Math.Min(120, l/1.5) + 1; V3 q; for (int i = 1; i < n; i++) { V3 p = V3.Lerp(a, b, i/(double)n); double w = l/n; if (p.Z < Ground(p.X, p.Y)) { sum += 4*w; continue; } foreach (var s in SolidsAt(p)) if (s.Dist(p, out q) < 0) { sum += 2*w; break; } foreach (var g in GreenAt(p)) if ((p - g.P).Len2 < g.R*g.R) { sum += w*g.Thick; break; } } return sum; }
+
+    // ---------- wind ----------
+    public double WindSpeed; public double WindFrom = 0.6; // mean at 10 m height; direction in radians
+    readonly double[] gust = new double[3]; Random rnd = new Random(5);
+    public void Seed(int s) { rnd = new Random(s); Array.Clear(gust, 0, 3); }
+    public static double Normal(Random r) { return Math.Sqrt(-2*Math.Log(1 - r.NextDouble()))*Math.Cos(2*Math.PI*r.NextDouble()); }
+    public void Blow(double dt) { // turbulence as filtered noise, slow and strong along the ground, quicker and weaker upwards
+      double s = WindSpeed; for (int i = 0; i < 3; i++) { double tau = i < 2 ? 1.6 : 0.6, dev = s*(i < 2 ? 0.22 : 0.10); gust[i] += -gust[i]*dt/tau + dev*Math.Sqrt(2*dt/tau)*Normal(rnd); }
+    }
+    public V3 Wind(V3 p) { if (WindSpeed <= 0) return V3.Zero; double h = Math.Max(0.05, p.Z - Ground(p.X, p.Y)), k = Math.Clamp(Math.Log(1 + h/0.06)/Math.Log(1 + 10/0.06), 0, 1.35); return new V3(WindSpeed*Math.Cos(WindFrom) + gust[0], WindSpeed*Math.Sin(WindFrom) + gust[1], gust[2]*Math.Min(1, h/3))*k; }
+  }
+}

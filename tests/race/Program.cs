@@ -1,0 +1,41 @@
+// Tests of the races: courses, race logic, recorded flights, automatic pilot.   dotnet run -c Release --project tests/race            all tests
+//   -- --record game/rivals.bin   flies and writes the opponents     -- --medals game/rivals.bin   what the medal times come from     -- --look dir   the courses as numbers for a drawn plan      -- --fly id acro|angle skill [seed]   one race, what happens in it      -- --all 0,0.5 [ids]   these skills, three seeds, both ways of steering
+namespace Wash {
+  using System; using System.Collections.Generic; using System.Globalization; using System.IO; using System.Linq; using System.Threading.Tasks;
+  public class Run { public CourseInfo Info; public Mode Mode; public double Skill; public int Seed, Crashes, Plans; public Race Race; public double Hard, Fastest, Metres, Charge; public string Notes = ""; public bool Home; }
+  public static partial class Tests {
+    public static readonly ParallelOptions Four = new ParallelOptions { MaxDegreeOfParallelism = 4 };
+    static string N(double v, string f = "0.0") { return v.ToString(f, CultureInfo.InvariantCulture); }
+    // one race in the real physics, one millisecond at a time in the order of Main; after a crash the drone goes where Back says
+    public static Run Fly(CourseInfo info, Mode mode, double skill, int seed, V3? spot = null, List<V3> trail = null, bool talk = false, Meadow m = null, bool home = false, double quit = 1e9, bool hold = false, bool shove = false) { int shoved = 0; // shove: three times the drone is put behind the gate it should fly through next
+      m = m ?? new Meadow(); m.Seed(1); var r = new Race(info, mode, null, null); m.Load(r.Course); var d = new Drone(m) { Damage = true }; V3 s = spot ?? r.Start; d.Place(new V3(s.X, s.Y, m.Ground(s.X, s.Y) + Drone.Stand), r.Yaw); var f = new Fc { Mode = mode, Hold = hold }; f.Reset(); var a = new Racer(m, d, f, r, skill, seed); var o = new Run { Info = info, Mode = mode, Skill = skill, Seed = seed, Race = r }; double down = 0; int done = 0, miss = 0, plans = 1; double after = 0; var path = r.Mine.Path; int n = 0;
+      while (r.Stage != Stage.Done || home && after < 25 && !a.Rests) {
+        if (shove && shoved < 3 && r.Done == 2 + 3*shoved && r.Stage == Stage.Fly) { shoved++; var g = r.Course.Gates[r.Target]; V3 q = g.At*new V3(3.5, 0.5, 0); q.Z = Math.Max(q.Z, m.Ground(q.X, q.Y) + 0.8); d.At.P = q; }
+        V3 b = d.At.P; a.Act(Drone.Dt); f.Step(d); d.Step(f.Out); r.Step(d, f, b, Drone.Dt); if (r.Stage == Stage.Done) { after += Drone.Dt; if (r.Passed && (r.Time + after)/Flight.Dt >= path.Count) path.Add(d.At); } n++; o.Metres += (d.At.P - b).Len; o.Fastest = Math.Max(o.Fastest, d.V.Len);
+        if (trail != null && n%50 == 0) trail.Add(d.At.P); if (d.HitSpeed > 0.5) { o.Hard = Math.Max(o.Hard, d.HitSpeed); if (talk) Console.WriteLine("  " + N(r.Time, "0.00") + " s bump " + N(d.HitSpeed) + " m/s at " + d.At.P + " after gate " + r.Done); } d.HitSpeed = 0; if (talk && r.Done != done) { done = r.Done; Console.WriteLine("  " + N(r.Time, "0.00") + " s gate " + done + " speed " + N(d.V.Len) + " height " + N(d.Ground)); } if (talk && a.Plans != plans) { plans = a.Plans; Console.WriteLine("  " + N(r.Time, "0.00") + " s new plan: " + a.Why + " at " + d.At.P + " v " + d.V + " up " + N(d.Up.Z, "0.00")); } if (talk && r.Misses != miss) { miss = r.Misses; Console.WriteLine("  " + N(r.Time, "0.00") + " s MISS, goal: " + r.Goal + " at " + d.At.P); }
+        if (f.Crashed || f.Off) { down += Drone.Dt; if (down > 1.5 && r.Stage != Stage.Done) { o.Crashes++; o.Notes += " crash after gate " + r.Done + " at " + N(r.Time) + " s;"; if (talk) Console.WriteLine("  CRASH at " + d.At.P); V3 at; double yaw; r.Back(d, out at, out yaw); d.Repair(); d.Place(new V3(at.X, at.Y, m.Ground(at.X, at.Y) + at.Z), yaw); f.Airborne(); for (int i = 0; i < 4; i++) d.Rpm[i] = Spec.SpeedFor(Spec.Mass*Spec.G/4); down = 0; } }
+        if (!double.IsFinite(d.At.P.X + d.V.X)) { o.Notes += " numbers broken"; break; } if (r.Time > quit || o.Crashes > 8) { o.Notes += " given up"; break; } }
+      o.Charge = d.Charge; o.Plans = a.Plans; o.Home = a.Rests; return o;
+    }
+    static string Line(Run o) { var r = o.Race; return o.Info.Id.PadRight(8) + (o.Mode + "").PadRight(6) + N(o.Skill, "0.00") + " #" + o.Seed + "  " + (r.Passed ? N(r.Time, "0.00").PadLeft(6) + " s" : "FAILED " + r.Done + "/" + r.Of) + "  laps " + string.Join(" ", r.Mine.Laps.Select(x => N(x))) + "  " + N(o.Metres, "0") + " m, top " + N(o.Fastest) + ", missed " + r.Misses + ", crashes " + o.Crashes + ", plans " + o.Plans + ", bump " + N(o.Hard) + ", battery " + N(o.Charge*100, "0") + " %" + o.Notes; }
+    // ---------- the opponents: real flights in the real physics, always the same ----------
+    static readonly string[] names = { "Swift", "Hare", "Finch", "Moth" };
+    public static double[] Skills(int level) { return level <= 2 ? new[] { 0.45, 0.27, 0.11, -0.10 } : level == 3 ? new[] { 0.52, 0.34, 0.17, 0.0 } : new[] { 0.60, 0.42, 0.24, 0.06 }; }
+    static int Record(string file) {
+      var jobs = new List<(CourseInfo, int)>(); foreach (var c in Courses.All) for (int i = 0; i < 4; i++) jobs.Add((c, i)); var res = new Flight[jobs.Count]; int bad = 0;
+      Parallel.For(0, jobs.Count, Four, j => { var (c, i) = jobs[j]; V3 spot = Spots(c.Make()).ElementAt(i + 1); var o = Fly(c, i == 3 ? Mode.Angle : Mode.Acro, Skills(c.Level)[i], 40 + i, spot, home: true); var f = o.Race.Mine; f.Name = names[i]; f.Colour = i + 1; res[j] = f; lock (jobs) { Console.WriteLine(names[i].PadRight(6) + Line(o) + (o.Home ? "" : ", NOT LANDED")); if (!o.Race.Passed || o.Crashes > 0 || !o.Home || o.Race.Misses > 0) bad++; } });
+      if (bad > 0) { Console.WriteLine(bad + " flights were not clean, nothing written"); return 1; } var mem = new MemoryStream(); Flight.Save(mem, res.ToList()); File.WriteAllBytes(file, mem.ToArray()); Console.WriteLine(file + ": " + mem.Length/1024 + " KB"); return 0;
+    }
+    // what the medals come from: the careful pilot (skill 0) in both ways of steering, and the quickest opponent
+    static int Medals(string file) { var b = File.ReadAllBytes(file); var slow = new Run[Courses.All.Count*2]; Parallel.For(0, slow.Length, Four, i => slow[i] = Fly(Courses.All[i/2], i%2 == 0 ? Mode.Acro : Mode.Angle, 0, 1)); for (int i = 0; i < Courses.All.Count; i++) { var c = Courses.All[i]; var r = Courses.Rivals(b, c.Id); double s = Math.Max(slow[2*i].Race.Time, slow[2*i+1].Race.Time), q = r[0].Time, bronze = Math.Round(s*1.06), gold = Math.Round(q*1.05); Console.WriteLine(c.Id.PadRight(8) + " lap " + N((slow[2*i].Metres)/c.Laps, "0") + " m   careful " + N(s) + "   rivals " + string.Join(" ", r.Select(x => N(x.Time))) + "   gold " + gold + " silver " + Math.Round(Math.Sqrt(bronze*gold)) + " bronze " + bronze + "   now " + c.Length + " " + c.Gold + " " + c.Silver + " " + c.Bronze); } return 0; }
+
+    public static int Main(string[] a) {
+      Func<string, CourseInfo> find = id => Courses.Find(id) ?? throw new Exception("no course " + id);
+      if (a.Length > 0 && a[0] == "--fly") { var trail = new List<V3>(); var o = Fly(find(a[1]), a[2] == "angle" ? Mode.Angle : Mode.Acro, double.Parse(a[3], CultureInfo.InvariantCulture), a.Length > 4 ? int.Parse(a[4]) : 1, null, trail, true); Console.WriteLine(Line(o)); return 0; }
+      if (a.Length > 0 && a[0] == "--all") { var jobs = new List<Func<Run>>(); var ids = a.Skip(2).ToArray(); foreach (var c in Courses.All) if (ids.Length == 0 || ids.Contains(c.Id)) foreach (Mode mo in new[] { Mode.Acro, Mode.Angle }) for (int seed = 1; seed <= 3; seed++) foreach (double s in a[1].Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture))) { var cc = c; var mm = mo; double ss = s; int se = seed; jobs.Add(() => Fly(cc, mm, ss, se, quit: cc.Bronze*1.6)); } var res = new Run[jobs.Count]; Parallel.For(0, jobs.Count, Four, i => { res[i] = jobs[i](); lock (jobs) Console.WriteLine(Line(res[i])); }); return 0; }
+      if (a.Length > 0 && a[0] == "--look") { Look(a.Length > 1 ? a[1] : "look"); Pieces(a.Length > 1 ? a[1] : "look"); return 0; }
+      if (a.Length > 1 && a[0] == "--record") return Record(a[1]); if (a.Length > 1 && a[0] == "--medals") return Medals(a[1]);
+      return Checks(a.Length > 0 ? a[0] : "");
+    }
+  }
+}

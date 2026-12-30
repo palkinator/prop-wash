@@ -1,0 +1,8 @@
+# built, downloaded or scratch
+/dist/
+/work/
+/tools/templates/
+.godot/
+bin/
+obj/
+*.user
