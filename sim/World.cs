@@ -53,7 +53,15 @@ namespace Wash {
     public static double Normal(Random r) { return Math.Sqrt(-2*Math.Log(1 - r.NextDouble()))*Math.Cos(2*Math.PI*r.NextDouble()); }
     public void Blow(double dt) { // turbulence as filtered noise, slow and strong along the ground, quicker and weaker upwards
       double s = WindSpeed; for (int i = 0; i < 3; i++) { double tau = i < 2 ? 1.6 : 0.6, dev = s*(i < 2 ? 0.22 : 0.10); gust[i] += -gust[i]*dt/tau + dev*Math.Sqrt(2*dt/tau)*Normal(rnd); }
+      clock += dt;
     }
-    public V3 Wind(V3 p) { if (WindSpeed <= 0) return V3.Zero; double h = Math.Max(0.05, p.Z - Ground(p.X, p.Y)), k = Math.Clamp(Math.Log(1 + h/0.06)/Math.Log(1 + 10/0.06), 0, 1.35); return new V3(WindSpeed*Math.Cos(WindFrom) + gust[0], WindSpeed*Math.Sin(WindFrom) + gust[1], gust[2]*Math.Min(1, h/3))*k; }
+    // Smaller gusts are a pattern that drifts along with the wind, so each propeller meets its own piece of it. Behind houses and trees the wind is weaker and more restless.
+    double clock, lee; V3 leeAt; static readonly (V3 K, V3 A, double F)[] eddies = Eddies(); static (V3, V3, double)[] Eddies() { var r = new Random(23); var l = new (V3, V3, double)[9]; double sum = 0; for (int i = 0; i < l.Length; i++) { double wave = 1.2*Math.Pow(1.5, i), a = Math.Pow(wave, 1/3.0), t = r.NextDouble()*2*Math.PI, z = r.NextDouble()*1.2 - 0.6, q = Math.Sqrt(1 - z*z); V3 k = new V3(q*Math.Cos(t), q*Math.Sin(t), z), side = k.Cross(new V3(r.NextDouble() - 0.5, r.NextDouble() - 0.5, r.NextDouble() - 0.5)).Unit; l[i] = (k*(2*Math.PI/wave), side*a, r.NextDouble()*2*Math.PI); sum += a*a/2; } for (int i = 0; i < l.Length; i++) l[i].Item2 = l[i].Item2*(1/Math.Sqrt(sum)); return l; }
+    public void Shelter(V3 p, double dt) { // looks against the wind for what stands in its way
+      if (WindSpeed <= 0) return; V3 way = new V3(-Math.Cos(WindFrom), -Math.Sin(WindFrom), 0), n; double want = 0; for (double d = 1; d < 25 && want == 0; d += 1) { V3 q = p + way*d; if (q.Z < Ground(q.X, q.Y)) want = 0.8*Math.Exp(-d/16); foreach (var s in SolidsAt(q)) if (s.Dist(q, out n) < 0) { want = 0.8*Math.Exp(-d/16); break; } if (want == 0) foreach (var g in GreenAt(q)) if ((q - g.P).Len2 < g.R*g.R) { want = 0.55*Math.Exp(-d/14); break; } }
+      lee += (want - lee)*Math.Min(1, dt/0.25); leeAt = p;
+    }
+    public V3 Wind(V3 p) { if (WindSpeed <= 0) return V3.Zero; double h = Math.Max(0.05, p.Z - Ground(p.X, p.Y)), k = Math.Clamp(Math.Log(1 + h/0.06)/Math.Log(1 + 10/0.06), 0, 1.35); double hid = (p - leeAt).Len2 < 16 ? lee : 0; V3 small = V3.Zero, at = p - new V3(Math.Cos(WindFrom), Math.Sin(WindFrom), 0)*(WindSpeed*clock);
+      foreach (var (q, a, f) in eddies) small += a*Math.Sin(q.Dot(at) + f); small *= WindSpeed*0.11*(1 + 1.2*hid); return new V3((WindSpeed*Math.Cos(WindFrom) + gust[0])*(1 - hid) + small.X, (WindSpeed*Math.Sin(WindFrom) + gust[1])*(1 - hid) + small.Y, gust[2]*Math.Min(1, h/3) + small.Z)*k; }
   }
 }

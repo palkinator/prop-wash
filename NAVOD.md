@@ -88,11 +88,35 @@ Rozloženie je ako na FPV vysielačke, **Mode 2**:
 - Páčka plynu sa na Xbox ovládači vracia do stredu, preto stred znamená visenie. Celkom dole je plyn vypnutý.
 - V Angle nastavuje pravá páčka náklon, nie rýchlosť. Po pustení sa dron vyrovná a zabrzdí.
 - Netreba nič prepínať: hra poslúcha to, čoho sa dotkneš, a podľa toho zmení aj texty a obrázok dole. V lekciách tak vidíš, kam patria obe páčky.
-- Mŕtvu zónu a **expo** (jemnosť okolo stredu) zmeníš v nastaveniach vpravo dole. Keď ovládač počas letu odpojíš, hra sa zastaví.
+- Mŕtvu zónu a **expo** (jemnosť okolo stredu) aj citlivosť páčok zmeníš v nastaveniach, časť Steering. Keď ovládač počas letu odpojíš, hra sa zastaví.
+
+## Výkon drona a citlivosť (Settings)
+Nastavenia majú tri časti. Všetko začína na doterajších hodnotách, **Reset all settings** ich vráti.
+
+**Drone:** ako dron letí. Vpravo hneď vidíš, čo zmena spraví: ťah k hmotnosti, plyn vo visení, najvyššiu rýchlosť a výdrž batérie.
+
+| Nastavenie | Rozsah | Bežne |
+|---|---|---|
+| **Power**, ťah pri plnom plyne | 40 až 150 % | 100 % |
+| **Weight**, hmotnosť s batériou | 450 až 1200 g | 680 g |
+| **Turn rate, flip and roll** (Acro) | 200 až 1000 °/s | 600 °/s |
+| **Turn rate, yaw** (Acro) | 100 až 700 °/s | 360 °/s |
+| **Speed** (Angle) | 30 až 110 km/h | 72 km/h |
+| **Most tilt**, najväčší náklon (Angle) | 25 až 60° | 55° |
+
+- Keď je dron príliš divoký, skús najprv Power 60 až 70 %.
+- Hmotnosť a výkon nad 100 % platia len vo voľnom lete. Lekcie, preteky a minihry majú bežnú hmotnosť a najviac bežný výkon, aby sa časy a medaily dali porovnávať. Nižší výkon platí všade.
+
+**Steering:** citlivosť každého pohybu zvlášť, pre 3D myš (náklon, otočenie, zdvih, posun) aj pre ovládač (pravá páčka, otáčanie, plyn). K tomu mŕtva zóna a jemnosť okolo stredu. Graf ukazuje, koľko stupňov za sekundu dostaneš pri štvrtine, polovici a plnom pohybe.
+
+**Picture, world, sound:** kamera, vietor, poškodenie, preteky, zvuk a kvalita obrazu.
 
 ## Čo treba vedieť pri lietaní
 - Kým stojíš na zemi, vidíš z kamery hlavne oblohu: je naklonená o 25° nahor, aby si pri rýchlom lete videl dopredu. Uhol zmeníš v nastaveniach.
-- Keď klesáš priamo dolu, dron padá do vlastného vírenia (**prop wash**), trasie sa a stráca ťah. Pomôže letieť zároveň dopredu.
+- Keď klesáš priamo dolu, dron padá do vlastného vírenia (**prop wash**), trasie sa a stráca ťah. Najviac to cítiť, keď pád prudko zachytíš plynom. Pomôže letieť zároveň dopredu.
+- Bez plynu reaguje dron mäkšie, s plynom ostrejšie, ako skutočný. V prudkom manévri preto plyn celkom neuberaj.
+- Za domami a stromami fúka slabšie, ale nepokojnejšie. Vietor sa zapína v nastaveniach, na začiatku je bezvetrie.
+- Dron s odlomenou vrtuľou, ktorý ostane na zemi, sa ráta ako havária: pokračuješ tlačidlom 3.
 - Batéria vydrží vo visení asi 10 minút, pri rýchlom lietaní len pár minút.
 - Na lúke signál slabne od 230 m a za stromami, v meste od 290 m. Okolo 400 m sa stratí a motory sa vypnú.
 

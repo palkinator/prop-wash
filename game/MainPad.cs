@@ -20,7 +20,7 @@ namespace Wash {
       uint now = 0; for (int i = 0; i < padButtons.Length; i++) if (Input.IsJoyButtonPressed(pad, padButtons[i])) now |= 1u << i; pressed = held == uint.MaxValue ? 0 : now & ~held; held = now;
       stick[0] = Input.GetJoyAxis(pad, JoyAxis.LeftX); stick[1] = -Input.GetJoyAxis(pad, JoyAxis.LeftY); stick[2] = Input.GetJoyAxis(pad, JoyAxis.RightX); stick[3] = -Input.GetJoyAxis(pad, JoyAxis.RightY); stick[4] = Input.GetJoyAxis(pad, JoyAxis.TriggerLeft); stick[5] = Input.GetJoyAxis(pad, JoyAxis.TriggerRight);
       if (pressed != 0 || stick.Any(v => Math.Abs(v) > 0.35)) onPad = true; else if (raw.Any(v => Math.Abs(v) > 0.25) || keys.Any(k => Math.Abs(k) > 0.05)) onPad = false;
-      if (menu.Open) { PadMenu(dt); return true; } double lx = S.Stick(stick[0]), ly = S.Stick(stick[1]), rx = S.Stick(stick[2]), ry = S.Stick(stick[3]), look = S.Stick(stick[4]) - S.Stick(stick[5]);
+      if (menu.Open) { PadMenu(dt); return true; } double lx = S.Stick(stick[0], S.PadYaw), ly = S.Stick(stick[1], S.PadLift), rx = S.Stick(stick[2], S.PadTilt), ry = S.Stick(stick[3], S.PadTilt), look = S.Stick(stick[4]) - S.Stick(stick[5]);
       cap[2] += ly; cap[5] += lx; if (fc.Mode == Mode.Free) { cap[0] += rx; cap[1] += ry; cap[3] += look; } else { cap[4] += rx; cap[3] += ry; } return lx != 0 || ly != 0 || rx != 0 || ry != 0 || fc.Mode == Mode.Free && look != 0;
     }
     void PadMenu(double dt) { // left stick and D-pad move, repeated while held; A is OK, B is back

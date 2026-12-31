@@ -1,7 +1,7 @@
 namespace Wash {
   using System; using System.Collections.Generic; using System.Linq;
   public static partial class Tests {
-    static partial void More(Dictionary<string, Action<Check>> all) { all["field"] = Field; all["speed"] = Speed; all["free"] = Loose; all["pilot"] = Pilots; all["fuzz"] = Fuzz; }
+    static partial void More(Dictionary<string, Action<Check>> all) { all["field"] = Field; all["speed"] = Speed; all["free"] = Loose; all["pilot"] = Pilots; all["fuzz"] = Fuzz; all["real"] = Real; all["build"] = Builds; all["gusts"] = Gusts; }
     static void Field(Check c) {
       var s = System.Diagnostics.Stopwatch.StartNew(); var m = new Meadow(); c.In("time to build", s.Elapsed.TotalMilliseconds, 0, 900, "ms"); c.Say("         " + m.Plants.Count + " plants, " + m.Solids.Count + " solids, " + m.Green.Count + " clumps");
       c.In("ground at the pad", m.Ground(0, 0), -0.001, 0.001, "m"); double steep = 0; for (double x = -110; x < 110; x += 2) for (double y = -110; y < 110; y += 2) steep = Math.Max(steep, Math.Acos(m.GroundN(x, y).Z)/Deg); c.In("steepest place in the meadow", steep, 2, 16, "deg"); double pad = 0; for (double a = 0; a < 6.3; a += 0.2) pad = Math.Max(pad, Math.Abs(m.Ground(1.2*Math.Cos(a), 1.2*Math.Sin(a)))); c.In("bumps on the pad", pad*1000, 0, 5, "mm");

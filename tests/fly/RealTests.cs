@@ -1,0 +1,37 @@
+// What makes the flight real in detail: the own wake, propellers behind each other, gusts and shelter, and the drone with other motors or another weight.
+namespace Wash {
+  using System; using System.Linq;
+
+  public static partial class Tests {
+    static Drone At(double z, World w = null, Build b = null, int seed = 1) { var d = new Drone(w ?? new World()) { Damage = false }; if (b != null) d.Fit(b); d.Place(new V3(0, 0, z), 0); double s = Spec.SpeedFor(d.B.Mass*Spec.G/4); for (int i = 0; i < 4; i++) d.Rpm[i] = s; return d; }
+    static void Fly(Drone d, Fc f, double t, Action<double> hand) { int n = (int)Math.Round(t*1000); for (int i = 0; i < n; i++) { hand(i*0.001); f.Step(d); d.Step(f.Out); } }
+    static Fc Air(Mode m = Mode.Acro) { var f = new Fc { Mode = m }; f.Airborne(); return f; }
+
+    static void Real(Check c) {
+      // falling and climbing: no floating
+      var d = At(200); var f = Air(); Fly(d, f, 1, _ => f.Cap[2] = -1); c.In("falls in the first second without throttle", 200 - d.At.P.Z, 4.0, 4.9, "m"); double v3 = 0, turned = 0; for (int k = 1; k <= 4; k++) { d = At(300 + k); f = Air(); double q = 0; Fly(d, f, 3, _ => { f.Cap[2] = -1; q += d.Om.Z*0.001; }); v3 -= d.V.Z/4; turned = Math.Max(turned, Math.Abs(q)/Deg); } c.In("and is this fast after three, no floating", v3, 16.5, 21, "m/s"); c.In("turning by itself meanwhile", turned, 0, 30, "deg");
+      // a propeller behind another one loses up to a tenth of its thrust, measured 11 % at most
+      double worst = 0, at = 0; foreach (double v in new[] { 4.0, 8, 12, 16, 22 }) { d = At(100); double w = Spec.SpeedFor(Spec.Mass*Spec.G/4); double fr = 0, re = 0; for (int i = 0; i < 300; i++) { d.V = new V3(v, 0, 0); d.Om = V3.Zero; d.At = new Pose(new V3(0, 0, 100), Quat.Identity); for (int k = 0; k < 4; k++) d.Rpm[k] = w; d.Step(new[] { 0.3, 0.3, 0.3, 0.3 }); if (i > 200) { re += d.Push[0] + d.Push[2]; fr += d.Push[1] + d.Push[3]; } } double loss = 100*(1 - re/fr); if (loss > worst) { worst = loss; at = v; } } c.In("rear propellers in level air at " + at + " m/s give less by", worst, 6, 12, "%");
+      // catching a fall shakes, hovering hardly does
+      double rms(double sink, double up, double wash) { double r = 0; int n = 0; for (int s = 0; s < 4; s++) { var x = At(300 + s); x.Wash = wash; var g = Air(); if (sink != 0) Fly(x, g, 1.2, _ => g.Cap[2] = sink); Fly(x, g, 1, _ => { g.Cap[2] = sink == 0 ? 0 : up; if (sink == 0 || x.Dirty > 0.3) { r += (x.Om.X*x.Om.X + x.Om.Y*x.Om.Y)/2; n++; } }); } return Math.Sqrt(r/Math.Max(1, n))/Deg; }
+      double calm = rms(0, 0, 1), caught = rms(-1, 0.35, 1), none = rms(-1, 0.35, 0); c.In("hovering in calm air moves a little", calm, 0.2, 2.5, "deg/s"); c.In("catching a fall in the own wash shakes", caught, 9, 30, "deg/s"); c.Is("and not when the wash is switched off (" + none.ToString("F1") + " deg/s)", none < 0.6*caught);
+      // the wake stays behind and is met again
+      d = At(100); f = Air(); double seen = 0; Fly(d, f, 1, _ => f.Cap[2] = 0); c.Is("a hovering drone is not in its own wake", d.WakeSeen < 0.5); Fly(d, f, 4, _ => { f.Cap[2] = Math.Clamp((-5 - d.V.Z)*0.2, -1, 1); seen = Math.Max(seen, d.WakeSeen); }); c.In("sinking it catches up with it, air speed", seen, 0.5, 8, "m/s"); Fly(d, f, 5, x => { f.Cap[3] = x < 0.12 ? 0.6 : 0; f.Cap[2] = 0.4; if (x > 3) d.WakeSeen = 0; }); c.Is("flown away it is out of it", d.WakeSeen < 0.3);
+      // soft without throttle, crisp with it
+      double rise(double lift) { var x = At(300); var g = Air(); Fly(x, g, 0.4, _ => g.Cap[2] = lift); double t = 0; Fly(x, g, 0.3, q => { g.Cap[4] = 1; if (t == 0 && x.Om.X > 540*Deg) t = q; }); return t*1000; } double soft = rise(-1), mid = rise(0), crisp = rise(0.7); c.In("full roll rate after, at hover throttle", mid, 35, 75, "ms"); c.Is("later without throttle, sooner with it (" + soft + ", " + crisp + " ms)", soft > mid*1.1 && crisp < mid*0.95);
+    }
+    static void Builds(Check c) {
+      double full(Build b) { return 4*Spec.Thrust(1, 22.5, b); } double std = full(null); foreach (double p in new[] { 0.5, 0.75, 1.0, 1.25, 1.5 }) c.In("power " + 100*p + " %: thrust at full throttle against the standard drone", 100*full(new Build(p, Spec.Mass))/std, 98*p, 102*p, "%");
+      var s = Build.Standard; c.Is("the standard drone is the one from before", s.Ke == Spec.Ke && s.Mass == Spec.Mass && s.MaxAmp == Spec.MaxAmp); double hover(Build b) { return 100*Spec.Duty(b.Mass*Spec.G/4, 25, b); } c.Is("stronger motors: hovers lower; heavier drone: higher (" + string.Join(", ", new[] { new Build(1.5, 0.68), s, new Build(0.5, 0.68), new Build(1, 1.0) }.Select(b => hover(b).ToString("F0"))) + " %)", hover(new Build(1.5, 0.68)) < hover(s) && hover(new Build(0.5, 0.68)) > hover(s) && hover(new Build(1, 1.0)) > hover(s));
+      foreach (var b in new[] { new Build(0.4, 0.5), new Build(0.4, 1.1), new Build(1.5, 0.5), new Build(1.5, 1.1), new Build(1.0, 0.9), new Build(1, 0.68) }) { string who = "power " + 100*b.Power + " %, " + 1000*b.Mass + " g: ";
+        var d = At(50, null, b); var f = Air(Mode.Angle); Fly(d, f, 4, _ => { }); c.Is(who + "Angle keeps the height (" + (d.At.P.Z - 50).ToString("F2") + " m)", Math.Abs(d.At.P.Z - 50) < 0.8 && d.Up.Z > 0.99); Fly(d, f, 4, _ => f.Cap[1] = 0.7); c.In(who + "speed for 0.7 forward", d.V.X, 11, 15, "m/s"); double low = 999; Fly(d, f, 4, _ => { f.Cap[1] = 0; low = Math.Min(low, d.At.P.Z); }); c.Is(who + "stops", d.V.Len < 0.7);
+        d = At(200, null, b); f = Air(); double t = 0, over = 0, last = 0; Fly(d, f, 0.6, q => { f.Cap[4] = 1; if (t == 0 && d.Om.X > 540*Deg) t = q*1000; over = Math.Max(over, d.Om.X/Deg - 600); }); Fly(d, f, 0.5, q => { f.Cap[4] = 0; if (q > 0.3) last = Math.Max(last, Math.Abs(d.Om.X)/Deg); }); c.In(who + "full roll rate after", t, 20, 140, "ms"); c.Is(who + "no swinging (over " + over.ToString("F0") + ", left " + last.ToString("F1") + " deg/s)", over < 90 && last < 12); }
+    }
+    class Wall : World { public Wall() { Solids.Add(Solid.Box(new Pose(new V3(0, 0, 5), Quat.Identity), new V3(1, 20, 5), Stuff.Wood)); Index(); } }
+    static void Gusts(Check c) {
+      var w = new World { WindSpeed = 6, WindFrom = 0 }; double m = 0, sq = 0, diff = 0; int n = 0; V3 p = new V3(0, 0, 10); for (int i = 0; i < 120000; i++) { w.Blow(0.001); if (i%20 != 0) continue; V3 a = w.Wind(p), b = w.Wind(p + V3.UY*0.16); m += a.X; sq += a.X*a.X; diff += (a - b).Len; n++; } m /= n; double dev = Math.Sqrt(sq/n - m*m); c.In("mean wind at 10 m", m, 5, 7, "m/s"); c.In("gusts, share of the wind", 100*dev/m, 12, 35, "%"); c.In("the two sides of the drone feel a different wind by", diff/n, 0.03, 0.8, "m/s");
+      var h = new Wall { WindSpeed = 6, WindFrom = 0 }; double lee = 0, open = 0; foreach (var (x, k) in new[] { (4.0, 0), (-10.0, 1) }) { V3 q = new V3(x, 0, 3); for (int i = 0; i < 20000; i++) { h.Blow(0.001); if (i%5 == 0) h.Shelter(q, 0.005); if (i > 2000) { if (k == 0) lee += h.Wind(q).X; else open += h.Wind(q).X; } } } c.In("wind behind a wall against the open side", 100*lee/open, 15, 70, "%"); w.WindSpeed = 0; c.Is("calm is calm", w.Wind(p).Len == 0);
+      var d = At(20, new World { WindSpeed = 6 }); var f = Air(Mode.Angle); double r = 0; n = 0; Fly(d, f, 12, x => { if (x > 4) { r += (d.Om.X*d.Om.X + d.Om.Y*d.Om.Y)/2; n++; } }); c.In("fresh wind shakes the drone in Angle by", Math.Sqrt(r/n)/Deg, 1, 25, "deg/s"); c.In("and it stays where it is", (new V3(d.At.P.X, d.At.P.Y, 0)).Len, 0, 8, "m");
+    }
+  }
+}

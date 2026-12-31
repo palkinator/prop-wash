@@ -15,9 +15,9 @@ namespace Wash {
     public double Level;                                  // throttle 0..1 as shown on the screen; in Hold it is the setting itself
     public bool Landed = true, Crashed, Off;
     public V3 Want;                                       // wanted turn rates (rad/s)
-    V3 sum, last, dRate, wantLast; double calm, lying; const double Deg = Math.PI/180, Dt = Drone.Dt;
+    V3 sum, last, dRate, wantLast, g1, g2, d1; double slowT, boost, surge; readonly Random noise = new Random(3); double calm, lying, heap, contact; V3 drift; const double Deg = Math.PI/180, Dt = Drone.Dt;
 
-    public void Reset(double yaw = 0) { sum = last = dRate = wantLast = Want = V3.Zero; calm = lying = pace = sink = 0; fresh = true; Level = 0; Landed = true; Crashed = Off = false; Array.Clear(Out, 0, 4); }
+    public void Reset(double yaw = 0) { sum = last = dRate = wantLast = Want = V3.Zero; heap = contact = 0; drift = V3.Zero; calm = lying = pace = sink = 0; fresh = first = true; Level = 0; Landed = true; Crashed = Off = false; Array.Clear(Out, 0, 4); }
     public void Airborne() { Reset(); Landed = false; Level = Hover; } // put into the air by the game
     public void Switch(Mode m) { if (m == Mode) return; Mode = m; fresh = true; if (Hold) Level = Landed ? 0 : Hover; }
     bool fresh = true; public double Hover = 0.25;        // throttle that carries the drone right now
@@ -26,9 +26,11 @@ namespace Wash {
     public static double Yaw(Quat q) { return 2*Math.Atan2(q.Z, q.W); } // heading that stays sensible at any tilt
 
     public void Step(Drone d) {
-      double weight = Spec.Mass*Spec.G/4, u = Cap[2]; Quat inv = d.At.R.Inv; Hover = ToThrottle(Spec.Duty(weight, d.Volt)); double upright = d.Up.Z;
+      double weight = d.B.Mass*Spec.G/4, u = Cap[2]; Quat inv = d.At.R.Inv; Hover = ToThrottle(Spec.Duty(weight, d.Volt, d.B)); double upright = d.Up.Z;
       // on the ground, in a heap, or flying?
       bool still = d.Touching && (d.On == null ? d.V : d.V - d.On.Speed(d.At.P)).Len < 0.6 && d.Om.Len < 3; lying = still && upright < 0.5 || still && Off ? lying + Dt : 0; if (lying > 0.7) Crashed = Off = true;
+      // with the motors running a drone on its back or side rattles and never lies quite still: it is a crash too when it does not get away from the place. So is one that stands upright but has lost a propeller: it can't take off any more
+      contact = d.Touching ? 0 : contact + Dt; drift += (d.On == null ? d.V : d.V - d.On.Speed(d.At.P))*Dt; bool gone = d.Prop[0] <= 0 || d.Prop[1] <= 0 || d.Prop[2] <= 0 || d.Prop[3] <= 0; if (upright > 0.5 && !gone || contact > 0.25 || drift.Len > 0.3) { heap = 0; drift = V3.Zero; } else if ((heap += Dt) > 1.2) Crashed = Off = true;
       if (Hold && !Off) Level = Math.Clamp(Level + u*Dt*0.9, 0, 1);
       if (Off) { Array.Clear(Out, 0, 4); Level = Hold ? Level : 0; Want = V3.Zero; return; }
       if (Landed) {
@@ -40,25 +42,33 @@ namespace Wash {
       if (Mode == Mode.Acro) { Want = new V3(Cap[4]*MaxRate, Cap[3]*MaxRate, -Cap[5]*MaxYaw)*Deg; push = Throttle(d, u, weight, 1); }
       else {
         double yaw = Yaw(d.At.R), turn = -Cap[5]*240*Deg; Quat face = Quat.Axis(V3.UZ, yaw); V3 lean = new V3(Cap[4], Cap[3], 0)*(MaxTilt*Deg) + Pace(d, face);
-        if (lean.Len > MaxTilt*Deg) lean = lean.Unit*(MaxTilt*Deg); push = Throttle(d, u, weight, Math.Clamp(1 + 3*upright, 0.1, 1)/Math.Max(0.5, upright)); if (!Hold && upright > 0.3) { push = Math.Clamp(push + Keep(d, u)*Spec.Mass/4/Math.Max(0.5, upright), 0.15*weight, Spec.Thrust(1, d.Volt)); Level = Math.Clamp(ToThrottle(Spec.Duty(push, d.Volt)), 0, 1); }
+        if (lean.Len > MaxTilt*Deg) lean = lean.Unit*(MaxTilt*Deg); push = Throttle(d, u, weight, Math.Clamp(1 + 3*upright, 0.1, 1)/Math.Max(0.5, upright)); if (!Hold && upright > 0.3) { push = Math.Clamp(push + Keep(d, u)*d.B.Mass/4/Math.Max(0.5, upright), 0.15*weight, Spec.Thrust(1, d.Volt, d.B)); Level = Math.Clamp(ToThrottle(Spec.Duty(push, d.Volt, d.B)), 0, 1); }
         V3 err = (inv*face*Quat.Exp(lean)).Unit.Log; Want = new V3(err.X, err.Y, 0)*7.5; if (Want.Len > 9) Want = Want.Unit*9; Want += inv*V3.UZ*turn;
       }
 
-      // turn rates: P and I on the error, D on the measured rate, and a kick with the stick (feed forward)
-      if (fresh) { last = d.Om; wantLast = Want; dRate = V3.Zero; fresh = false; }
-      V3 e = Want - d.Om, raw = (d.Om - last)/Dt, ff = (Want - wantLast)/Dt; last = d.Om; wantLast = Want; dRate += (raw - dRate)*(1 - Math.Exp(-2*Math.PI*110*Dt)); ffs += (ff - ffs)*(1 - Math.Exp(-2*Math.PI*25*Dt));
+      // Turn rates, built like Betaflight 4.5: P and I on the error, D on the measured rate, and a kick with the stick (feed forward). The sensor is a little noisy, so what it says
+      // passes two filters, and D two more: that costs one to three thousandths of a second, and it is why a real drone can't hold itself perfectly still in dirty air.
+      double thr = Math.Clamp(ToThrottle(Spec.Duty(Math.Max(0, push), d.Volt, d.B)), 0, 1), rpm = (d.Rpm[0] + d.Rpm[1] + d.Rpm[2] + d.Rpm[3])/10000, grain = Noise*(0.3 + 0.7*rpm)*Deg; V3 om = d.Om + new V3(World.Normal(noise), World.Normal(noise), World.Normal(noise))*grain;
+      if (fresh) { g1 = g2 = d.Om; slowT = thr; boost = surge = 0; d1 = V3.Zero; } double hz = 250 + 250*Math.Min(1, thr*(1 - thr)*0.5 + thr); g1 += (om - g1)*(1 - Math.Exp(-2*Math.PI*hz*Dt)); g2 += (g1 - g2)*(1 - Math.Exp(-2*Math.PI*500*Dt)); om = g2;
+      if (fresh) { last = om; wantLast = Want; dRate = V3.Zero; fresh = false; }
+      V3 e = Want - om, raw = (om - last)/Dt, ff = (Want - wantLast)/Dt; last = om; wantLast = Want; d1 += (raw - d1)*(1 - Math.Exp(-2*Math.PI*(75 + 75*Math.Min(1, 1.5*thr))*Dt)); dRate += (d1 - dRate)*(1 - Math.Exp(-2*Math.PI*150*Dt)); ffs += (ff - ffs)*(1 - Math.Exp(-2*Math.PI*25*Dt));
       double relax = 1/(1 + ffs.Len*0.05); if (!d.Touching) sum += new V3(e.X, e.Y, Math.Abs(e.Z) > 1.2 ? 0 : e.Z)*(Dt*relax); sum = new V3(Math.Clamp(sum.X, -0.6, 0.6), Math.Clamp(sum.Y, -0.6, 0.6), Math.Clamp(sum.Z, -1.5, 1.5));
-      double ax = 78*e.X + 260*sum.X - 0.95*dRate.X + 0.55*ffs.X, ay = 78*e.Y + 260*sum.Y - 0.95*dRate.Y + 0.55*ffs.Y, az = 34*e.Z + 60*sum.Z + 0.25*ffs.Z;
-      Mix(d, push, ax*Spec.Inertia.X, ay*Spec.Inertia.Y, az*Spec.Inertia.Z);
+      // much throttle turns the propellers faster, then they answer more strongly, so D gives way (TPA); a quick change of throttle strengthens P and I for a moment (anti-gravity) and is itself sharpened a little (throttle boost)
+      double jump = Math.Abs(thr - slowT); slowT += (thr - slowT)*(1 - Math.Exp(-2*Math.PI*5*Dt)); surge += (jump - surge)*(1 - Math.Exp(-2*Math.PI*8*Dt)); double tpa = 1 - 0.65*Math.Clamp((thr - 0.35)/0.65, 0, 1), kp = KP*(1 + 0.6*Math.Min(1, surge*3))*(1 - 0.25*Math.Clamp((thr - 0.35)/0.65, 0, 1)), kd = KD*tpa;
+      double ax = kp*e.X + 260*(1 + 2*surge)*sum.X - kd*dRate.X + 0.55*ffs.X, ay = kp*e.Y + 260*(1 + 2*surge)*sum.Y - kd*dRate.Y + 0.55*ffs.Y, az = 34*e.Z + 60*sum.Z + 0.25*ffs.Z;
+      // Falling flat and fast without throttle, the air drives the propellers and more duty on one pair hardly turns the drone. A controller that fights a drift of three degrees per second there
+      // winds up to its limit, spins up that pair and brakes the fall by a fifth. So a slow drift is left alone; what the pilot turns, and stopping it, gets the full strength.
+      if (push < 0.3*weight && Math.Abs(Want.Z) < 5*Deg) { double leave = Math.Clamp((-d.Air.Z - 10)/3, 0, 1)*Math.Clamp((Slack - Math.Abs(e.Z)/Deg)/8, 0, 1); if (leave > 0) { sum = new V3(sum.X, sum.Y, sum.Z*(1 - 8*Dt*leave)); az *= 1 - leave; } }
+      Mix(d, push, ax*d.B.Inertia.X, ay*d.B.Inertia.Y, az*d.B.Inertia.Z);
     }
-    V3 ffs;
+    V3 ffs; public static double Slack = 20, KP = 78, KD = 0.95, Noise = 5;
 
     // The motors lift eleven times the weight, so the first half of the way up has to be gentle; the full push is still full throttle.
     public static double Soft(double u) { return u*(0.3 + 0.7*u); } public static double Unsoft(double t) { return (-0.3 + Math.Sqrt(0.09 + 2.8*Math.Max(0, t)))/1.4; }
     // the cap's lift as throttle; level = thrust correction for the tilt (Angle), 1 in Acro
     double Throttle(Drone d, double u, double weight, double level) {
       double t = Hold ? Level : u >= 0 ? Hover + (1 - Hover)*Soft(u) : Hover*(1 + u); if (!Hold) Level = t;
-      return Math.Min(Spec.Thrust(Spec.IdleDuty + (1 - Spec.IdleDuty)*t, d.Volt)*level, Spec.Thrust(1, d.Volt));
+      return Math.Min(Spec.Thrust(Spec.IdleDuty + (1 - Spec.IdleDuty)*t, d.Volt, d.B)*level, Spec.Thrust(1, d.Volt, d.B));
     }
     // Angle: the forward slide of the cap sets the speed over the ground along the nose. Returns the tilt for it, rad: pitch in Y, roll in X.
     // As soon as the pilot tilts the cap, that counts alone; with the cap let go the drone brakes and stops (Brake) or slides on.
@@ -72,11 +82,13 @@ namespace Wash {
     // Angle with the lift of the cap in the centre: the throttle keeps the height by itself, whatever tilt and speed do to the lift. m/s2 upwards
     double Keep(Drone d, double u) { double on = 1 - Drone.Smooth(0.02, 0.15, Math.Abs(u)); if (fresh || on < 0.01) sink = 0; else sink = Math.Clamp(sink + (u*6 - d.V.Z)*Dt*2.0, -3, 5); return on*Math.Clamp(sink + (u*6 - d.V.Z)*2.8, -5, 7); }
     // shares thrust and torques among the motors; when a motor would need more than it has, all move together so that turning keeps working (air mode)
+    // The mixer adds duty, not thrust, like a real one: with the propellers turning slowly the same command moves the drone less, so it feels softer without throttle and crisper with it.
     void Mix(Drone d, double push, double tx, double ty, double tz) {
-      double most = 0.62*(push + 1.0), lo = Spec.Thrust(Spec.IdleDuty, d.Volt), hi = Spec.Thrust(1, d.Volt), k = 1/(4*Spec.Arm), yaw = Math.Clamp(tz/(4*0.0128), -most, most); double min = 1e9, max = -1e9;
+      double k = d.B.Slope/(4*Spec.Arm), mid = Spec.Duty(push, d.Volt, d.B), yaw = tz/(4*0.0128)*d.B.Slope, most = 0.62*(push + 1)*d.B.Slope, min = 1e9, max = -1e9; yaw = Math.Clamp(yaw, -most, most);
       for (int i = 0; i < 4; i++) { V3 h = Spec.Hub[i]; t[i] = tx*k*Math.Sign(h.Y) - ty*k*Math.Sign(h.X) - Spec.Spin[i]*yaw; min = Math.Min(min, t[i]); max = Math.Max(max, t[i]); }
-      double span = max - min, room = hi - lo, s = span > room ? room/span : 1; push = Math.Max(lo - min*s, Math.Min(hi - max*s, push)); for (int i = 0; i < 4; i++) Out[i] = Math.Clamp(Spec.Duty(push + t[i]*s, d.Volt), Spec.IdleDuty, 1);
+      double span = max - min, room = 1 - Spec.IdleDuty, s = span > room ? room/span : 1; boost += (mid - boost)*(1 - Math.Exp(-2*Math.PI*15*Dt)); if (first) { boost = mid; first = false; } mid += 0.5*(mid - boost); mid = Math.Max(Spec.IdleDuty - min*s, Math.Min(1 - max*s, mid)); for (int i = 0; i < 4; i++) Out[i] = Math.Clamp(mid + t[i]*s, Spec.IdleDuty, 1);
     }
+    bool first = true;
     readonly double[] t = new double[4];
   }
 }
