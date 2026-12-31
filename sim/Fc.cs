@@ -28,7 +28,7 @@ namespace Wash {
     public void Step(Drone d) {
       double weight = Spec.Mass*Spec.G/4, u = Cap[2]; Quat inv = d.At.R.Inv; Hover = ToThrottle(Spec.Duty(weight, d.Volt)); double upright = d.Up.Z;
       // on the ground, in a heap, or flying?
-      bool still = d.Touching && d.V.Len < 0.6 && d.Om.Len < 3; lying = still && upright < 0.5 || still && Off ? lying + Dt : 0; if (lying > 0.7) Crashed = Off = true;
+      bool still = d.Touching && (d.On == null ? d.V : d.V - d.On.Speed(d.At.P)).Len < 0.6 && d.Om.Len < 3; lying = still && upright < 0.5 || still && Off ? lying + Dt : 0; if (lying > 0.7) Crashed = Off = true;
       if (Hold && !Off) Level = Math.Clamp(Level + u*Dt*0.9, 0, 1);
       if (Off) { Array.Clear(Out, 0, 4); Level = Hold ? Level : 0; Want = V3.Zero; return; }
       if (Landed) {

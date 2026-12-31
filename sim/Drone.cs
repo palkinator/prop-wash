@@ -32,7 +32,7 @@ namespace Wash {
 
   public class Drone {
     public const double Dt = 0.001;
-    public readonly World W; public Pose At; public V3 V, Om; // position and attitude, speed (world), turn rate (own axes)
+    public World W; public Pose At; public V3 V, Om; // position and attitude, speed (world), turn rate (own axes)
     public readonly double[] Rpm = new double[4], Duty = new double[4], Push = new double[4], Prop = { 1, 1, 1, 1 }; // Rpm in rad/s; Prop: 1 whole, 0 gone
     public double Charge = 1, Volt = 25.1, Amp, UsedAh; double slow; readonly double[] amp = new double[4], down = new double[4], shake = new double[4];
     public bool Damage = true, Endless; // Endless: the battery never runs down
@@ -95,18 +95,20 @@ namespace Wash {
     // ---------- contacts: small balls on the frame and the rims of the four propeller discs ----------
     static readonly V3[] ball = { new V3(-Spec.Arm, -Spec.Arm, -0.006), new V3(Spec.Arm, -Spec.Arm, -0.006), new V3(-Spec.Arm, Spec.Arm, -0.006), new V3(Spec.Arm, Spec.Arm, -0.006), new V3(0, 0, 0.004), new V3(0.030, 0, 0.040), new V3(-0.030, 0, 0.040), new V3(0.060, 0, 0.018) };
     static readonly double[] ballR = { 0.014, 0.014, 0.014, 0.014, 0.020, 0.020, 0.020, 0.013 };
-    struct Hit { public V3 R, N; public double D, Pn, Pt, V0, Mu; public int Prop; } readonly List<Hit> hits = new List<Hit>(32); readonly List<Solid> close = new List<Solid>();
+    struct Hit { public V3 R, N; public double D, Pn, Pt, V0, Mu; public int Prop; public V3 S; } readonly List<Hit> hits = new List<Hit>(32); readonly List<Solid> close = new List<Solid>(); readonly List<(Mover M, Solid S)> moving = new List<(Mover, Solid)>(); public Mover On; // S: speed of the surface that was hit; On: what drives and is touched right now
     void Contacts() {
-      hits.Clear(); Touching = false; bool ground = Ground < 0.25 + 0.5*V.Len*Dt; close.Clear(); V3 q; foreach (var s in W.SolidsAt(At.P)) if (s.Dist(At.P, out q) < 0.22) close.Add(s); if (!ground && close.Count == 0) return;
+      hits.Clear(); Touching = false; bool ground = Ground < 0.25 + 0.5*V.Len*Dt; close.Clear(); V3 q; foreach (var s in W.SolidsAt(At.P)) if (s.Dist(At.P, out q) < 0.22) close.Add(s);
+      moving.Clear(); On = null; foreach (var m in W.Movers) if ((m.At.P - At.P).Len2 < (m.Reach + 0.3)*(m.Reach + 0.3)) { V3 l = m.At.Inv*At.P; foreach (var s in m.Parts) if (s.Dist(l, out q) < 0.22) moving.Add((m, s)); } if (!ground && close.Count == 0 && moving.Count == 0) return;
       for (int k = 0; k < 12; k++) {
         bool prop = k >= 8; if (prop && Prop[k-8] <= 0) continue; V3 p = At*(prop ? Spec.Hub[k-8] : ball[k]); double r = prop ? 0 : ballR[k];
         if (ground) { V3 n = W.GroundN(p.X, p.Y); V3 e = prop ? Rim(p, n) : p; double d = (e.Z - W.Ground(e.X, e.Y))*n.Z - r; if (d < 0) Add(e - n*r, n, d, Stuff.Grass, prop ? k - 8 : -1); }
         foreach (var s in close) { V3 n; double d = s.Dist(p, out n); V3 e = p; if (prop) { if (d > Spec.PropR) continue; e = Rim(p, n); d = s.Dist(e, out n); } d -= r; if (d < 0) Add(e - n*r, n, d, s.On, prop ? k - 8 : -1); }
+        foreach (var (m, s) in moving) { V3 l = m.At.Inv*p, n; double d = s.Dist(l, out n); n = m.At.R*n; V3 e = p; if (prop) { if (d > Spec.PropR) continue; e = Rim(p, n); d = s.Dist(m.At.Inv*e, out n); n = m.At.R*n; } d -= r; if (d < 0) { V3 c = e - n*r; Add(c, n, d, s.On, prop ? k - 8 : -1, m.Speed(c)); On = m; } }
       }
       if (hits.Count == 0) return; Touching = true;
       for (int pass = 0; pass < 10; pass++) for (int i = 0; i < hits.Count; i++) {
-        Hit h = hits[i]; V3 v = V + At.R*Om.Cross(h.R); double vn = v.Dot(h.N), bounce = h.V0 < -0.5 ? -h.V0*(h.Prop >= 0 ? 0.15 : 0.32) : 0, j = (bounce - vn)*Eff(h.R, h.N), old = h.Pn; h.Pn = Math.Max(0, old + j); Kick(h.R, h.N*(h.Pn - old));
-        v = V + At.R*Om.Cross(h.R); V3 vt = v - h.N*v.Dot(h.N); double s = vt.Len; if (s > 1e-6) { V3 d = vt/s; double g = Math.Min(s*Eff(h.R, d), Math.Max(0, h.Mu*h.Pn - h.Pt)); h.Pt += g; Kick(h.R, d*(-g)); } hits[i] = h;
+        Hit h = hits[i]; V3 v = V + At.R*Om.Cross(h.R) - h.S; double vn = v.Dot(h.N), bounce = h.V0 < -0.5 ? -h.V0*(h.Prop >= 0 ? 0.15 : 0.32) : 0, j = (bounce - vn)*Eff(h.R, h.N), old = h.Pn; h.Pn = Math.Max(0, old + j); Kick(h.R, h.N*(h.Pn - old));
+        v = V + At.R*Om.Cross(h.R) - h.S; V3 vt = v - h.N*v.Dot(h.N); double s = vt.Len; if (s > 1e-6) { V3 d = vt/s; double g = Math.Min(s*Eff(h.R, d), Math.Max(0, h.Mu*h.Pn - h.Pt)); h.Pt += g; Kick(h.R, d*(-g)); } hits[i] = h;
       }
       V3 push = V3.Zero; foreach (var h in hits) {
         push += h.N*Math.Max(0, -h.D - 0.001 - push.Dot(h.N))*0.25; double hard = h.Pn/Spec.Mass; if (h.Prop < 0) { HitSpeed = Math.Max(HitSpeed, hard); continue; }
@@ -116,7 +118,7 @@ namespace Wash {
       At.P += push;
     }
     V3 Rim(V3 c, V3 n) { V3 u = At.Z, d = -n + u*n.Dot(u); return d.Len2 < 1e-8 ? c : c + d.Unit*Spec.PropR; }
-    void Add(V3 p, V3 n, double d, Stuff on, int prop) { V3 r = At.R.Inv*(p - At.P); hits.Add(new Hit { R = r, N = n, D = d, Prop = prop, V0 = (V + At.R*Om.Cross(r)).Dot(n), Mu = prop >= 0 ? 0.2 : on == Stuff.Metal ? 0.35 : on == Stuff.Grass || on == Stuff.Straw ? 0.75 : 0.55 }); }
+    void Add(V3 p, V3 n, double d, Stuff on, int prop, V3 s = default) { V3 r = At.R.Inv*(p - At.P); hits.Add(new Hit { R = r, N = n, D = d, Prop = prop, S = s, V0 = (V + At.R*Om.Cross(r) - s).Dot(n), Mu = prop >= 0 ? 0.2 : on == Stuff.Metal ? 0.35 : on == Stuff.Grass || on == Stuff.Straw ? 0.75 : 0.55 }); }
     double Eff(V3 r, V3 n) { V3 b = At.R.Inv*n, a = Iinv*r.Cross(b); return 1/(1/Spec.Mass + b.Dot(a.Cross(r))); }
     void Kick(V3 r, V3 j) { V += j/Spec.Mass; Om += Iinv*r.Cross(At.R.Inv*j); }
   }

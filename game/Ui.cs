@@ -21,7 +21,7 @@ namespace Wash {
 
     // Breaks text into at most 'max' lines of the given pixel width; what doesn't fit ends in "...". Results are remembered.
     public static string[] Wrap(string text, int px, float width, int max = 99, bool bold = false) {
-      if (string.IsNullOrEmpty(text)) return Array.Empty<string>(); var key = (text, px, (int)width, max, bold); string[] done; if (wraps.TryGetValue(key, out done)) return done;
+      if (string.IsNullOrEmpty(text)) return Array.Empty<string>(); text = Words.Of(text); var key = (text, px, (int)width, max, bold); string[] done; if (wraps.TryGetValue(key, out done)) return done;
       var lines = new List<string>();
       foreach (var para in text.Replace("\r", "").Split('\n')) {
         string line = "";
@@ -68,7 +68,7 @@ namespace Wash {
     }
     // y is the middle of the capital letters; align: -1 starts at x, 0 centred on x, 1 ends at x. Returns the width in design units.
     public float Text(string t, float x, float y, float size, Color c, int align = -1, bool bold = false, bool edge = false) {
-      if (C == null || string.IsNullOrEmpty(t)) return 0; int px = Px(size); Vector2 p = At(x, y); p.Y = Mathf.Round(Y0 + y*S + px*0.35f); float w = Ui.Width(t, px, bold);
+      if (C == null || string.IsNullOrEmpty(t)) return 0; t = Words.Of(t); int px = Px(size); Vector2 p = At(x, y); p.Y = Mathf.Round(Y0 + y*S + px*0.35f); float w = Ui.Width(t, px, bold);
       if (align >= 0) p.X = Mathf.Round(p.X - w*(align == 0 ? 0.5f : 1f)); Font f = bold ? Ui.Bold : Ui.Reg;
       if (edge) C.DrawStringOutline(f, p, t, HorizontalAlignment.Left, -1, px, Mathf.Max(4, Mathf.RoundToInt(px*0.28f)), Ui.Edge);
       C.DrawString(f, p, t, HorizontalAlignment.Left, -1, px, c); return w/S;

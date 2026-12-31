@@ -33,6 +33,7 @@ namespace Wash {
       double r = Math.Sqrt(x*x + y*y), h = Meadow.Hill(x, y); if (r < 420) return h; double t = Grain.St(420, 1000, r), a = Math.Atan2(y, x);
       double rough = (Grain.At(0, x/2300 + 0.2, y/2300) - 0.5)*150 + (Grain.At(1, x/1500, y/1500 + 0.4) - 0.5)*60; h = h*(1 - 0.25*t) + rough*t; double back = Grain.St(1500, 2300, r); h = h*(1 - back) + 60*back;
       return h + Grain.St(2700, 4700, r)*(430 + 420*(Grain.At(0, Math.Cos(a)*0.33 + 0.5, Math.Sin(a)*0.33 + 0.5) - 0.35) + 170*(Grain.At(1, x/6000, y/6000) - 0.5)); }
+    double Lay(double x, double y) { return town ? TownLand(x, y) : Land(x, y); }
     static double WoodAt(double x, double y) { double r = Math.Sqrt(x*x + y*y), n = Grain.At(0, x/1300 + 0.1, y/1300 + 0.7)*0.75 + Grain.At(1, x/900, y/900)*0.25; return Math.Clamp(0.5 + (n - 0.47 + 0.35*(1 - Grain.St(420, 640, r)) + 0.25*Grain.St(1000, 1500, r))*4, 0, 1); } // above 0.5: wood
 
     // ---------- pictures ----------
@@ -84,15 +85,15 @@ namespace Wash {
       Action<double, double, double, float, float> dab = (x, y, rad, less, bare) => { int i0 = (int)((x - rad)/yp + YardN/2), i1 = (int)((x + rad)/yp + YardN/2) + 1, j0 = (int)((-y - rad)/yp + YardN/2), j1 = (int)((-y + rad)/yp + YardN/2) + 1;
         for (int j = Math.Max(0, j0); j <= Math.Min(YardN - 1, j1); j++) for (int i = Math.Max(0, i0); i <= Math.Min(YardN - 1, i1); i++) { double dx = (i + 0.5 - YardN/2)*yp - x, dy = -(j + 0.5 - YardN/2)*yp - y, q = Math.Sqrt(dx*dx + dy*dy)/rad; if (q >= 1) continue; float e = 1 - Grain.St(0.55, 1, q); int o = (j*YardN + i)*2; yardPic[o] = Math.Min(yardPic[o], Grain.B(1 - e*less)); yardPic[o + 1] = Math.Max(yardPic[o + 1], Grain.B(e*bare)); } };
       for (double t = 0; t < Track.Length - 1; t += 0.006) { V3 p = Curve(Track, t), d = (Curve(Track, t + 0.01) - Curve(Track, t - 0.01 < 0 ? 0 : t - 0.01)).Unit, side = new V3(-d.Y, d.X, 0); float fade = Grain.St(0, 0.8, t), n1 = Grain.At(1, p.X/11, p.Y/11); for (int q = -1; q <= 1; q += 2) { V3 e = p + side*(q*0.78); dab(e.X, e.Y, 0.36, 0.92f*fade, fade*(0.25f + 0.75f*n1)); } dab(p.X, p.Y, 1.5, 0.45f*fade, 0); }
-      foreach (var b in M.Bales) for (double q = -0.5; q <= 0.5; q += 0.25) { V3 p = b.P + b.Y*q; dab(p.X, p.Y, 0.5, 1, 0.2f); }
+      foreach (var b in F.Bales) for (double q = -0.5; q <= 0.5; q += 0.25) { V3 p = b.P + b.Y*q; dab(p.X, p.Y, 0.5, 1, 0.2f); }
       V3 shed = Meadow.Shed; for (double u = -5.5; u <= 5.5; u += 0.7) for (double v = -3.2; v <= 3.2; v += 0.7) { V3 p = shed + Quat.Axis(V3.UZ, 0.5)*new V3(u, v, 0); dab(p.X, p.Y, 1.1, 1, 0.9f); } // under the roof nothing grows
       for (int i = 0; i < 4; i++) { V3 p = Meadow.Tower + Quat.Axis(V3.UZ, 0.35)*new V3(i%2 == 0 ? 2.6 : -2.6, i < 2 ? 2.6 : -2.6, 0); dab(p.X, p.Y, 0.7, 0.7f, 0.5f); } dab(Meadow.Tower.X, Meadow.Tower.Y, 2.6, 0.5f, 0.35f);
       V3 w0 = M.Watch; dab(w0.X, w0.Y, 1.6, 0.85f, 0.5f); dab(w0.X - 0.3, w0.Y + 1.3, 1.2, 0.8f, 0.35f);
     }
     void PaintDistance() {
       farPic = new byte[FarN*FarN*4]; const double fp = FarM/FarN; double tan = Math.Tan(Math.Asin(SunDir.Z)); double hx = SunDir.X/Math.Sqrt(1 - SunDir.Z*SunDir.Z), hy = SunDir.Y/Math.Sqrt(1 - SunDir.Z*SunDir.Z);
-      Parallel.For(0, FarN, j => { for (int i = 0; i < FarN; i++) { double x = (i + 0.5 - FarN/2)*fp, y = -(j + 0.5 - FarN/2)*fp, h = Land(x, y), lit = 1; for (int q = 1; q <= 7; q++) { double d = q*q*14; lit = Math.Min(lit, 1 - Grain.St(-0.02, 0.05, (Land(x + hx*d, y + hy*d) - h)/d - tan)); }
-        int o = (j*FarN + i)*4; farPic[o] = Grain.B((float)WoodAt(x, y)); farPic[o + 1] = Grain.B(Grain.At(1, Math.Floor(x/170 + Grain.At(0, x/900, y/900)*3)*0.137, Math.Floor(y/240 + Grain.At(1, x/900, y/900)*3)*0.219)); farPic[o + 2] = 128; farPic[o + 3] = Grain.B((float)lit); } });
+      Parallel.For(0, FarN, j => { for (int i = 0; i < FarN; i++) { double x = (i + 0.5 - FarN/2)*fp, y = -(j + 0.5 - FarN/2)*fp, h = Lay(x, y), lit = 1; for (int q = 1; q <= 7; q++) { double d = q*q*14; lit = Math.Min(lit, 1 - Grain.St(-0.02, 0.05, (Lay(x + hx*d, y + hy*d) - h)/d - tan)); }
+        int o = (j*FarN + i)*4; farPic[o] = Grain.B((float)(WoodAt(x, y)*(town ? Grain.St(820, 960, Math.Sqrt(x*x + y*y)) : 1))); farPic[o + 1] = Grain.B(Grain.At(1, Math.Floor(x/170 + Grain.At(0, x/900, y/900)*3)*0.137, Math.Floor(y/240 + Grain.At(1, x/900, y/900)*3)*0.219)); farPic[o + 2] = 128; farPic[o + 3] = Grain.B((float)lit); } });
     }
 
     // ---------- terrain mesh: squares of 4 m in the middle, rings growing outwards behind them ----------
@@ -110,9 +111,12 @@ namespace Wash {
     static ImageTexture Pic(int n, Image.Format f, byte[] d, bool mips) { var im = Image.CreateFromData(n, n, false, f, d); if (mips) im.GenerateMipmaps(); return ImageTexture.CreateFromImage(im); }
 
     ImageTexture landTex, tintTex, yardTex, shadeTex; static ImageTexture noiseTex, turfTex, swardTex, bunchTex;
+    static void Pictures() { // for both places
+      if (noiseTex != null) return; noiseTex = Pic(Grain.N, Image.Format.Rgba8, Grain.Pic, true); turfTex = Pic(TurfN, Image.Format.Rgba8, turf, true); swardTex = ImageTexture.CreateFromImage(Image.CreateFromData(512, 512, true, Image.Format.Rgba8, sward)); bunchTex = ImageTexture.CreateFromImage(Image.CreateFromData(LeafArt.N, LeafArt.N, true, Image.Format.Rgba8, leafArt.Look[1]));
+    }
     void BuildLand() {
       landTex = Pic(FieldN, Image.Format.Rgbah, landPic, false); tintTex = Pic(FieldN, Image.Format.Rgba8, tintPic, true); yardTex = Pic(YardN, Image.Format.Rg8, yardPic, true); shadeTex = Pic(ShadeN, Image.Format.R8, shadePic, true);
-      if (noiseTex == null) { noiseTex = Pic(Grain.N, Image.Format.Rgba8, Grain.Pic, true); turfTex = Pic(TurfN, Image.Format.Rgba8, turf, true); swardTex = ImageTexture.CreateFromImage(Image.CreateFromData(512, 512, true, Image.Format.Rgba8, sward)); bunchTex = ImageTexture.CreateFromImage(Image.CreateFromData(LeafArt.N, LeafArt.N, true, Image.Format.Rgba8, leafArt.Look[1])); }
+      Pictures();
       var mat = Shaded("ground"); mat.SetShaderParameter("noise", noiseTex); mat.SetShaderParameter("turf", turfTex); mat.SetShaderParameter("land", landTex); mat.SetShaderParameter("tint", tintTex); mat.SetShaderParameter("yard", yardTex); mat.SetShaderParameter("shade", shadeTex); mat.SetShaderParameter("distant", Pic(FarN, Image.Format.Rgba8, farPic, true));
       AddChild(new MeshInstance3D { Mesh = Upload(inner), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }); AddChild(new MeshInstance3D { Mesh = Upload(outer), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
       inner = outer = null; heights = null; shadeKeep = shadePic; landPic = tintPic = yardPic = farPic = shadePic = null; BuildGrass();
@@ -142,7 +146,7 @@ namespace Wash {
           var w = res[lev] = new ArrayMesh(); w.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, al, null, null, (Godot.Mesh.ArrayFormat)((long)Godot.Mesh.ArrayCustomFormat.RgbaFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift)); w.CustomAabb = new Aabb(new Vector3((float)-cell*0.55f, -1.5f, (float)-cell*0.55f), new Vector3((float)cell*1.1f, 3.5f, (float)cell*1.1f)); }
         return res; }
     }
-    class Layer { public double Cell, Reach, Inner, Density; public Plot Plant; public ShaderMaterial Mat; public string Look; public ArrayMesh[][] Patch; public MeshInstance3D[] Node; public Vector2I[] At; public int[] Lod; public int N, Level; public bool Shown = true; } // Level: lowest quality that has it
+    class Layer { public double Cell, Reach, Inner, Density; public Plot Plant; public ShaderMaterial Mat; public string Look; public ArrayMesh[][] Patch; public MeshInstance3D[] Node; public bool[] Bald; public Vector2I[] At; public int[] Lod; public int N, Level; public bool Shown = true; } // Level: lowest quality that has it
     readonly List<Layer> layers = new List<Layer>(); Node3D lawn;
     static readonly Color None = new Color(0, 0, 0, 0);
 
@@ -164,14 +168,14 @@ namespace Wash {
     void SowGrass() { // number of plants and reach depend on the quality
       double[] many = { 0.45, 0.75, 1.0 }, far = { 0.62, 0.85, 1.0 }; foreach (var l in layers) {
         if (l.Node != null) foreach (var o in l.Node) o.Free(); l.Node = null; if (quality < l.Level) continue; double reach = l.Reach*far[quality]; l.Mat.SetShaderParameter("reach", (float)reach); int count = (int)(l.Density*l.Cell*l.Cell*many[quality]); l.Patch = new ArrayMesh[2][]; for (int k = 0; k < 2; k++) l.Patch[k] = l.Plant.Patch(l.Cell, count, 31 + layers.IndexOf(l)*3 + k);
-        l.N = (int)Math.Ceiling(2*reach/l.Cell) + 2; l.Node = new MeshInstance3D[l.N*l.N]; l.At = new Vector2I[l.N*l.N]; l.Lod = new int[l.N*l.N]; for (int i = 0; i < l.Node.Length; i++) { l.At[i] = new Vector2I(99999, 0); lawn.AddChild(l.Node[i] = new MeshInstance3D { MaterialOverride = l.Mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false }); } }
+        l.N = (int)Math.Ceiling(2*reach/l.Cell) + 2; l.Node = new MeshInstance3D[l.N*l.N]; l.At = new Vector2I[l.N*l.N]; l.Lod = new int[l.N*l.N]; l.Bald = new bool[l.N*l.N]; for (int i = 0; i < l.Node.Length; i++) { l.At[i] = new Vector2I(99999, 0); lawn.AddChild(l.Node[i] = new MeshInstance3D { MaterialOverride = l.Mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false }); } }
     }
     // Patches form a carpet that is laid again in front and taken up behind. Only those that change places are touched.
     void MoveGrass(V3 eye) {
-      double up = eye.Z - Meadow.Hill(eye.X, eye.Y); foreach (var l in layers) { if (l.Node == null) continue; double reach = l.Reach*(quality == 0 ? 0.62 : quality == 1 ? 0.85 : 1); bool any = up < reach; if (!any && !l.Shown) continue; l.Shown = any; double ex = eye.X, ez = -eye.Y; int cx = (int)Math.Floor(ex/l.Cell), cz = (int)Math.Floor(ez/l.Cell), h = l.N/2;
+      double up = eye.Z - M.Ground(eye.X, eye.Y); foreach (var l in layers) { if (l.Node == null) continue; double reach = l.Reach*(quality == 0 ? 0.62 : quality == 1 ? 0.85 : 1); bool any = up < reach; if (!any && !l.Shown) continue; l.Shown = any; double ex = eye.X, ez = -eye.Y; int cx = (int)Math.Floor(ex/l.Cell), cz = (int)Math.Floor(ez/l.Cell), h = l.N/2;
         for (int dz = -h; dz < l.N - h; dz++) for (int dx = -h; dx < l.N - h; dx++) { int ix = cx + dx, iz = cz + dz, k = Mod(iz, l.N)*l.N + Mod(ix, l.N); var node = l.Node[k];
-            if (l.At[k].X != ix || l.At[k].Y != iz) { l.At[k] = new Vector2I(ix, iz); int hash = (ix*73856093 ^ iz*19349663) & 0x7fffffff; l.Lod[k] = -1; double x = (ix + 0.5)*l.Cell, z = (iz + 0.5)*l.Cell; node.Transform = new Transform3D(new Basis(Vector3.Up, (hash/2%4)*Mathf.Pi/2), new Vector3((float)x, (float)Meadow.Hill(x, -z), (float)z)); }
-            double ax = Math.Abs((ix + 0.5)*l.Cell - ex), az = Math.Abs((iz + 0.5)*l.Cell - ez), nx = Math.Max(0, ax - l.Cell/2), nz = Math.Max(0, az - l.Cell/2), fx = ax + l.Cell/2, fz = az + l.Cell/2; double least = Math.Sqrt(nx*nx + nz*nz + up*up); bool see = any && least < reach && fx*fx + fz*fz + up*up > l.Inner*l.Inner*0.5; if (node.Visible != see) node.Visible = see; if (!see) continue;
+            if (l.At[k].X != ix || l.At[k].Y != iz) { l.At[k] = new Vector2I(ix, iz); int hash = (ix*73856093 ^ iz*19349663) & 0x7fffffff; l.Lod[k] = -1; double x = (ix + 0.5)*l.Cell, z = (iz + 0.5)*l.Cell; l.Bald[k] = town && !Grassy(x, -z, l.Cell/2); node.Transform = new Transform3D(new Basis(Vector3.Up, (hash/2%4)*Mathf.Pi/2), new Vector3((float)x, (float)M.Ground(x, -z), (float)z)); }
+            double ax = Math.Abs((ix + 0.5)*l.Cell - ex), az = Math.Abs((iz + 0.5)*l.Cell - ez), nx = Math.Max(0, ax - l.Cell/2), nz = Math.Max(0, az - l.Cell/2), fx = ax + l.Cell/2, fz = az + l.Cell/2; double least = Math.Sqrt(nx*nx + nz*nz + up*up); bool see = any && !l.Bald[k] && least < reach && fx*fx + fz*fz + up*up > l.Inner*l.Inner*0.5; if (node.Visible != see) node.Visible = see; if (!see) continue;
             int lod = least > reach*0.765 ? 2 : least > reach*0.566 ? 1 : 0; if (l.Lod[k] != lod) { l.Lod[k] = lod; int hash = (ix*73856093 ^ iz*19349663) & 0x7fffffff; node.Mesh = l.Patch[hash%2][lod]; } } }
     }
     static int Mod(int a, int n) { a %= n; return a < 0 ? a + n : a; }

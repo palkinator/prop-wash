@@ -16,6 +16,9 @@ namespace Wash {
     public bool Raced(string course, Mode m, double time, double lap, int medal, int place, Flight run) { // true: a new best time, the run is kept as well
       string k = Key(course, m); var b = Race(course, m); bool better = !(b.Time <= time); if (better) { all[k + ".time"] = time; try { using (var f = File.Create(Run(course, m) + ".new")) Flight.Save(f, new List<Flight> { run }); File.Move(Run(course, m) + ".new", Run(course, m), true); } catch (Exception) { } }
       if (!(b.Lap <= lap) && !double.IsNaN(lap)) all[k + ".lap"] = lap; all[k + ".medal"] = Math.Max(b.Medal, medal); if (place > 0) all[k + ".place"] = b.Place == 0 ? place : Math.Min(b.Place, place); Save(); return better; }
+    static string Game(string id, Mode m) { return "game." + id + "." + m.ToString().ToLowerInvariant(); }
+    public Best Played(string id, Mode m) { string k = Game(id, m); return new Best { Time = Get(k + ".best", double.NaN), Medal = (int)Get(k + ".medal", 0) }; } // Time: the best points or the best time
+    public bool Played(GameInfo g, Mode m, double score, int medal) { string k = Game(g.Id, m); double old = Get(k + ".best", double.NaN); bool better = double.IsNaN(old) || (g.Points ? score > old : score < old); if (better) all[k + ".best"] = score; all[k + ".medal"] = Math.Max(Get(k + ".medal", 0), medal); Save(); return better; }
     string Run(string course, Mode m) { return Path.Combine(dir, "best-" + course + "-" + m.ToString().ToLowerInvariant() + ".bin"); }
     public Flight BestRun(string course, Mode m) { try { using (var f = File.OpenRead(Run(course, m))) return Flight.Load(f).FirstOrDefault(); } catch (Exception) { return null; } }
   }

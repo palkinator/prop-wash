@@ -13,6 +13,7 @@ namespace Wash {
     public int Target = -1, Then = -1;                                                               // gates to fly through next and after that, index in Course.Gates, -1 none
     public readonly List<Mark> Marks = new List<Mark>(); public readonly double[] Cue = new double[6]; // Cue: which motions of the cap are wanted now, -1..1, for the picture of the cap on the display; 0 none
     public readonly Queue<string> News = new Queue<string>();                                        // for the sound and Main: count, go, gate, lap, miss, step, done, fail
+    public Where Where { get { return Course.Where; } } public bool Traffic;                         // Traffic: cars and the train of the city are on their way meanwhile
     public bool Air; public V3 Start; public double Yaw, Speed;                                      // where the drone begins: in the air at Start (height above the ground in Z) with this speed forward, or standing on the ground
     public abstract void Step(Drone d, Fc f, V3 before, double dt);                                  // before: where the drone was one step ago
     public virtual void Back(Drone d, out V3 at, out double yaw) { at = Start; yaw = Yaw; }          // where button 3 puts the drone after a crash: in the air, height above the ground in Z

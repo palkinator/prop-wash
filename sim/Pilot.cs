@@ -4,9 +4,9 @@ namespace Wash {
   using System; using System.Collections.Generic;
 
   public class Pilot : Coach {
-    readonly Meadow m; readonly Drone d; readonly Fc f; readonly Random r; readonly Queue<double[]> late = new Queue<double[]>(); readonly double[] hand = new double[6], tremor = new double[6];
+    readonly Place m; readonly Drone d; readonly Fc f; readonly Random r; readonly Queue<double[]> late = new Queue<double[]>(); readonly double[] hand = new double[6], tremor = new double[6];
     public double Speed = 7, Delay = 0.10, Lag = 0.06, Shake = 0.02; public int Next, Passed; public double Turned; int figure = -1; double phase; public bool Busy { get { return figure >= 0; } }
-    public Pilot(Meadow m, Drone d, Fc f, int seed = 1) { this.m = m; this.d = d; this.f = f; r = new Random(seed); }
+    public Pilot(Place m, Drone d, Fc f, int seed = 1) { this.m = m; this.d = d; this.f = f; r = new Random(seed); }
     public void Figure(int kind) { figure = kind; phase = 0; Turned = 0; } // Acro only: 0 roll, 1 forward flip, 2 back flip (loop)
 
     // velocity that leads through the next gate: first to a point in front of it, then along its axis

@@ -27,7 +27,7 @@ namespace Wash {
       else if (!string.IsNullOrEmpty(r.Goal)) { y += 34; foreach (var q in p.Wrap(r.Goal, 26, 640, 2, true)) { p.Osd(q, w/2, y, 26, Ui.Amber, 0); y += 30; } }
     }
     void PaintClocks(Pen p) { // right
-      var r = Race; if (r == null || r.Stage == Stage.Count) return; bool done = r.Stage == Stage.Done; float y = M + 16; Clock2(p, 0, r.Time, y, 34, Ui.Text); y += 34; if (!done) { p.Osd("lap", right - Clock2(p, 1, r.LapTime, y, 20, Ui.Text) - 8, y + 1, 16, Ui.Text, 1); y += 27; } if (double.IsFinite(r.LastLap) && (r.LapTime < 5 || done)) { bool top = r.LastLap <= r.BestLap && r.Mine.Laps.Count > 1; PairOf(p, top ? "best lap" : "last lap", Ui.Lap(r.LastLap), y, 20, top ? Ui.Accent : Ui.Text); y += 27; }
+      if (Game != null) { PaintGameClock(p); return; } var r = Race; if (r == null || r.Stage == Stage.Count) return; bool done = r.Stage == Stage.Done; float y = M + 16; Clock2(p, 0, r.Time, y, 34, Ui.Text); y += 34; if (!done) { p.Osd("lap", right - Clock2(p, 1, r.LapTime, y, 20, Ui.Text) - 8, y + 1, 16, Ui.Text, 1); y += 27; } if (double.IsFinite(r.LastLap) && (r.LapTime < 5 || done)) { bool top = r.LastLap <= r.BestLap && r.Mine.Laps.Count > 1; PairOf(p, top ? "best lap" : "last lap", Ui.Lap(r.LastLap), y, 20, top ? Ui.Accent : Ui.Text); y += 27; }
       if (st.Signal < 0.5) PairOf(p, "signal", num[0].Get(st.Signal*100, 0, " %"), y, 16, weak > 0 ? Ui.Amber : Ui.Text);
     }
     readonly Num gatesText = new Num();
@@ -44,7 +44,7 @@ namespace Wash {
     int CountNow() { var t = st.Task; if (t == null || t is Lesson && t.Stage != Stage.Count) return 0; return t.Stage == Stage.Count ? Math.Max(1, (int)Math.Ceiling(Math.Min(t.Count, 99))) : t.Stage == Stage.Fly && t.Time < 0.9 ? -1 : 0; }
     void PaintCount(Pen p) {
       int c = CountNow(); var t = st.Task; if (c == 0 || t == null) return; float y = h*0.33f; p.Osd(c < 0 ? "GO" : c.ToString(CultureInfo.InvariantCulture), w/2, y, 130, c < 0 ? Ui.Accent : Ui.Text, 0); if (c < 0) return; var r = t as Race;
-      p.Osd(t.Title, w/2, M + 18, 28, Ui.Text, 0); if (r != null) p.Osd((r.Laps == 1 ? "1 lap, " : r.Laps + " laps, ") + r.Of/Math.Max(1, r.Laps) + " gates each, " + Ui.Modes[(int)r.Mode] + (r.Rivals.Count > 0 ? ", " + (r.Rivals.Count + 1) + " drones" : ""), w/2, M + 50, 18, Ui.Text, 0); p.Osd("The drone listens from GO on.", w/2, M + 76, 18, Ui.Text, 0);
+      p.Osd(t.Title, w/2, M + 18, 28, Ui.Text, 0); if (r != null) p.Osd((r.Laps == 1 ? "1 lap, " : r.Laps + " laps, ") + r.Of/Math.Max(1, r.Laps) + " gates each, " + Ui.Modes[(int)r.Mode] + (r.Rivals.Count > 0 ? ", " + (r.Rivals.Count + 1) + " drones" : ""), w/2, M + 50, 18, Ui.Text, 0); p.Osd("The drone listens from GO on.", w/2, M + 76, 18, Ui.Text, 0); if (t is Game g) { p.Osd(Menu.Rule(g.Info), w/2, M + 50, 18, Ui.Text, 0); if (!string.IsNullOrEmpty(g.Info.Press)) p.Osd((st.Mouse ? "Space or button 3 in the air: " : "Space in the air: ") + g.Info.Press, w/2, M + 102, 18, Ui.Accent, 0); }
     }
 
     // ---------- arrow to the next gate or mark, when it is outside the picture ----------
@@ -52,7 +52,7 @@ namespace Wash {
     static readonly Vector2[] dart = { new Vector2(20, 0), new Vector2(-14, -15), new Vector2(-7, 0), new Vector2(-14, 15) }; string aimShown; int aimSide;
     void MoveAim() {
       Vector2 d = new Vector2(Aim.X, -Aim.Y); bool on = d.IsFinite() && d.LengthSquared() > 1e-9f && st.Task != null && st.Task.Stage == Stage.Fly && !st.Crashed; if (aim.Visible != on) aim.Visible = aimWord.Visible = on; if (!on) return; d = d.Normalized();
-      float ow = Mathf.Min(w, 2*h), cx = w/2, cy = h*0.54f, rx = ow*0.335f, ry = h*0.27f; aim.Position = new Vector2(cx + d.X*rx, cy + d.Y*ry)*s; aim.Rotation = d.Angle(); aimWord.Position = (new Vector2(cx + d.X*(rx - 34), cy + d.Y*(ry - 34))*s).Round(); // on an oval that keeps clear of the figures around it
+      float ow = Mathf.Min(w, 2*h), cx = w/2, cy = h*0.54f, rx = ow*0.335f, ry = h*0.27f; if (d.Y < 0 && Math.Abs(d.X)*rx < 340 && !string.IsNullOrEmpty(noteShown)) ry -= 48; aim.Position = new Vector2(cx + d.X*rx, cy + d.Y*ry)*s; aim.Rotation = d.Angle(); aimWord.Position = (new Vector2(cx + d.X*(rx - 34), cy + d.Y*(ry - 34))*s).Round(); // on an oval that keeps clear of the figures around it, and below a note
       int side = Math.Abs(d.X) < 0.5f ? 0 : d.X > 0 ? 1 : -1; if (side != aimSide || AimText != aimShown) { aimSide = side; aimShown = AimText; aimWord.QueueRedraw(); }
     }
     partial class Arrow : Node2D { public float S = 1; public override void _Draw() { var p = new Pen(this, S); var v = new Vector2[4]; for (int i = 0; i < 4; i++) v[i] = dart[i]*p.S; p.C.DrawPolyline(new[] { v[0], v[1], v[2], v[3], v[0] }, Ui.Edge, 6*p.S, true); p.C.DrawColoredPolygon(v, Ui.Accent); } } // not a Control: that is drawn anew whenever it is turned

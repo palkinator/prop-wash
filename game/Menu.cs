@@ -5,14 +5,14 @@ namespace Wash {
   using System; using System.Collections.Generic; using System.Linq; using Godot;
 
   public partial class Menu : Control {
-    public Settings Settings = new Settings(); public Progress Progress; public string Device = ""; public bool Open { get { return page != Page.None; } }
-    public event Action<Mode> Fly; public event Action<string, bool> Learn; public event Action<string, Mode> Race; public event Action Again;
+    public Settings Settings = new Settings(); public Progress Progress; public string Device = ""; bool pad; public bool Pad { get { return pad; } set { if (pad == value) return; pad = value; Build(); } } /* the Xbox controller was used last */ public bool Open { get { return page != Page.None; } }
+    public event Action<Mode> Fly; public event Action<string, bool> Learn; public event Action<string, Mode> Race; public event Action<string, Mode> Play; public event Action Again;
     public event Action Resume, ToPad, Home, Quit, SettingsChanged; public event Action<string> Sound; // Sound: "click". After Fly, Learn, Race, Again, Resume and ToPad the caller hides the menu, after Home it shows the start page
 
-    enum Page { None, Main, Fly, School, Races, Pause, Result, Settings, Controls }
+    enum Page { None, Main, School, Races, Games, Fly, Drone, Controls, Settings, Pause, Result, Wait }
     // Row: up and down go from row to row, left and right along a row. Zone: 0 the list or the only column, 1 the buttons beside the list; up and down stay in a zone, left and right change it at the end of a row. Pick: one click only chooses, a double click is OK
     class Item { public Rect2 R; public int Row, Zone; public bool Pick; public Action Ok, Focus; public Action<int> Adj; public Action<float> Set; }
-    readonly List<Item> items = new List<Item>(); readonly int[] kept = new int[9], door = { -1, -1 }; int focus, hover = -1, drag = -1, tick; Page page, under; ulong quiet; bool follow; // door: where the focus lands when it enters a zone; follow: the list scrolls to the focus
+    readonly List<Item> items = new List<Item>(); readonly int[] kept = new int[Enum.GetValues<Page>().Length], door = { -1, -1 }; int focus, hover = -1, drag = -1, tick; Page page, under; ulong quiet; bool follow; // door: where the focus lands when it enters a zone; follow: the list scrolls to the focus
     HudState state = new HudState(); ModeStats[] stats = new ModeStats[0];
     const string keysHelp = "Arrows or slide the cap: choose, change     Enter or push the cap down: OK     Esc or button 1: back";
 
@@ -21,8 +21,9 @@ namespace Wash {
     // ---------- opening pages ----------
     public void ShowMain() { under = Page.None; Go(Page.Main, page == Page.Main ? focus : kept[(int)Page.Main]); }
     public void ShowPause(HudState h, ModeStats[] byMode) { state = h ?? state; stats = byMode ?? stats; Go(Page.Pause, 0); Hush(200); }
-    public void HideAll() { if (page == Page.Main) kept[(int)page] = focus; page = Page.None; Visible = false; items.Clear(); drag = hover = -1; }
-    void Go(Page p, int at) { if (page != Page.None) kept[(int)page] = focus; page = p; focus = at; hover = drag = -1; top = 0; follow = Visible = true; Build(); }
+    public void ShowWait(string text) { wait = text ?? ""; if (page == Page.Wait) QueueRedraw(); else Go(Page.Wait, 0); } string wait = ""; // while Main is busy building something: one line, nothing to choose
+    public void HideAll() { if (page == Page.Main) kept[(int)page] = focus; page = Page.None; Visible = false; items.Clear(); drag = hover = -1; Stand(); }
+    void Go(Page p, int at) { device = -1; if (page != Page.None) kept[(int)page] = focus; page = p; focus = at; hover = drag = -1; top = 0; follow = Visible = true; Build(); }
     void Sub(Page p) { under = page; Go(p, 0); }              // these pages return to where they were opened
     void Return() { if (under == Page.Result) { Home?.Invoke(); return; } var u = under == Page.None ? Page.Main : under; Go(u, kept[(int)u]); } // a finished flight can't be gone back to
     void Hush(int ms) { quiet = Time.GetTicksMsec() + (ulong)ms; } // the hand is still flying when such a page opens
@@ -47,7 +48,7 @@ namespace Wash {
     }
     void SetFocus(int i) { focus = i; follow = true; items[i].Focus?.Invoke(); }
     void Click() { Sound?.Invoke("click"); }
-    void Back() { if (page == Page.Pause) Resume?.Invoke(); else if (page == Page.Result) { if (result is Wash.Race) OpenRaces(result.Id); else OpenSchool(result.Id); } else if (page != Page.Main) Return(); else { focus = items.Count - 1; Build(); } } // on the start page: go to Quit, but don't leave the game by accident
+    void Back() { if (page == Page.Pause) Resume?.Invoke(); else if (page == Page.Result) { if (result is Wash.Race) OpenRaces(result.Id); else if (result is Game) OpenGames(result.Id); else OpenSchool(result.Id); } else if (page != Page.Main) Return(); else { focus = items.Count - 1; Build(); } } // on the start page: go to Quit, but don't leave the game by accident
     int Hit(Vector2 p) { for (int i = 0; i < items.Count; i++) if (items[i].R.HasPoint(p)) return i; return -1; }
     public override void _GuiInput(InputEvent e) {
       var m = e as InputEventMouseMotion; var b = e as InputEventMouseButton;
@@ -63,13 +64,13 @@ namespace Wash {
     // ---------- drawing ----------
     static readonly Color cover = new Color(0.045f, 0.052f, 0.05f, 0.88f), focusFill = new Color(0.45f, 0.80f, 0.90f, 0.20f), hoverFill = new Color(1, 1, 1, 0.09f), selFill = new Color(1, 1, 1, 0.06f), chosen = new Color(0.78f, 0.81f, 0.80f), faint = new Color(1, 1, 1, 0.08f);
     const float W = 572, X2 = 668;                             // width of each half of a wide page; left edge of the right half
-    float Narrow { get { return page == Page.Main ? 440 : page == Page.Fly ? 584 : 0; } } // these pages keep to the left, the meadow gets the rest
+    float Narrow { get { return page == Page.Main ? 440 : page == Page.Fly ? 624 : 0; } } // these pages keep to the left, the meadow gets the rest
     Pen Canvas(CanvasItem c) { Vector2 z = GetViewportRect().Size; float s = Mathf.Max(0.2f, Mathf.Min(z.X/1280, z.Y/720)); return new Pen(c, s, Narrow > 0 ? 0 : Mathf.Round((z.X - 1280*s)/2), Mathf.Round((z.Y - 720*s)/2)); }
-    void Build() { if (!Open || !IsInsideTree()) return; Run(Canvas(null)); focus = Math.Clamp(focus, 0, Math.Max(0, items.Count - 1)); follow = false; QueueRedraw(); }
-    public override void _Draw() { if (!Open) return; var p = Canvas(this); Vector2 z = GetViewportRect().Size; DrawRect(new Rect2(0, 0, Narrow > 0 ? Mathf.Round(Narrow*p.S) : z.X, z.Y), cover); Run(p); }
+    void Build() { if (!Open || !IsInsideTree()) return; Run(Canvas(null)); focus = Math.Clamp(focus, 0, Math.Max(0, items.Count - 1)); follow = false; Stand(); QueueRedraw(); }
+    public override void _Draw() { if (!Open) return; var p = Canvas(this); Vector2 z = GetViewportRect().Size; DrawRect(new Rect2(0, 0, Narrow > 0 ? Mathf.Round(Narrow*p.S) : z.X, z.Y), page == Page.Wait ? new Color(cover, 1) : cover); Run(p); }
     void Run(Pen p) {
-      items.Clear(); door[0] = door[1] = -1;
-      switch (page) { case Page.Main: MainPage(p); break; case Page.Fly: FlyPage(p); break; case Page.School: SchoolPage(p); break; case Page.Races: RacesPage(p); break; case Page.Pause: PausePage(p); break; case Page.Result: ResultPage(p); break; case Page.Settings: SettingsPage(p); break; case Page.Controls: ControlsPage(p); break; }
+      items.Clear(); door[0] = door[1] = -1; bool said = Words.On; Words.On = pad && page != Page.Controls && page != Page.Settings;
+      switch (page) { case Page.Main: MainPage(p); break; case Page.School: SchoolPage(p); break; case Page.Races: RacesPage(p); break; case Page.Games: GamesPage(p); break; case Page.Fly: FlyPage(p); break; case Page.Drone: DronePage(p); break; case Page.Controls: ControlsPage(p); break; case Page.Settings: SettingsPage(p); break; case Page.Pause: PausePage(p); break; case Page.Result: ResultPage(p); break; case Page.Wait: WaitPage(p); break; } Words.On = said;
     }
     int Add(Pen p, Item it, float x, float y, float w, float h) { it.R = p.Rect(x, y, w, h); items.Add(it); return items.Count - 1; }
     static void Title(Pen p, string t, string right = "") { p.Text(t, 40, 36, 24, Ui.Text, -1, true); p.Text(right, 1240, 38, 15, Ui.Dim, 1); p.HLine(40, 58, 1200, Ui.Line); }
@@ -97,22 +98,28 @@ namespace Wash {
     }
     static readonly string[] onOff = { "Off", "On" }, holds = { "Goes to hover", "Stays" };
 
+    static readonly string[] placeNames = { "Meadow", "City" }; static string In(Where w) { return placeNames[Math.Clamp((int)w, 0, 1)]; }
+
     // ---------- start ----------
     void MainPage(Pen p) {
-      const float x = 40, w = 360; p.Text("PROP WASH", x, 56, 40, Ui.Text, -1, true); p.Text("One drone, one meadow.", x, 94, 16, Ui.Dim); float y = 132; int n = School.All.Count, passed = School.All.Count(l => Stars(l.Id) > 0), medals = Courses.All.Count(c => Math.Max(Mine(c.Id, Mode.Acro).Medal, Mine(c.Id, Mode.Angle).Medal) > 0);
-      Line(p, x, ref y, w, 0, "Flight school", passed + " of " + n + " passed", () => OpenSchool()); Line(p, x, ref y, w, 1, "Races", medals + " of " + Courses.All.Count + " with a medal", () => OpenRaces()); Line(p, x, ref y, w, 2, "Free flight", "", () => { Sub(Page.Fly); focus = (int)Settings.Mode; Build(); }); y += 18;
-      Line(p, x, ref y, w, 3, "Controls", "", () => Sub(Page.Controls)); Line(p, x, ref y, w, 4, "Settings", "", () => Sub(Page.Settings)); Line(p, x, ref y, w, 5, "Quit", "", () => Quit?.Invoke());
+      const float x = 40, w = 360; p.Text("PROP WASH", x, 56, 40, Ui.Text, -1, true); p.Text("One drone, a meadow and a city.", x, 94, 16, Ui.Dim); float y = 126; int n = School.All.Count, passed = School.All.Count(l => Stars(l.Id) > 0), medals = Courses.All.Count(c => Math.Max(Mine(c.Id, Mode.Acro).Medal, Mine(c.Id, Mode.Angle).Medal) > 0), won = Wash.Games.All.Count(g => Math.Max(Scored(g.Id, Mode.Acro).Medal, Scored(g.Id, Mode.Angle).Medal) > 0);
+      Line(p, x, ref y, w, 0, "Flight school", passed + " of " + n + " passed", () => OpenSchool()); Line(p, x, ref y, w, 1, "Races", medals + " of " + Courses.All.Count + " with a medal", () => OpenRaces()); Line(p, x, ref y, w, 2, "Games", won + " of " + Wash.Games.All.Count + " with a medal", () => OpenGames()); Line(p, x, ref y, w, 3, "Free flight", In(Settings.Place), () => { Sub(Page.Fly); focus = 1 + (int)Settings.Mode; Build(); }); y += 14;
+      Line(p, x, ref y, w, 4, "Drone", Chosen == null ? "" : Chosen.Name, () => { Sub(Page.Drone); focus = Settings.Model; Build(); }); Line(p, x, ref y, w, 5, "Controls", "", () => Sub(Page.Controls)); Line(p, x, ref y, w, 6, "Settings", "", () => Sub(Page.Settings)); Line(p, x, ref y, w, 7, "Quit", "", () => Quit?.Invoke());
       p.Text("Arrows or slide the cap: choose", x, 676, 14, Ui.Dim); p.Text("Enter or push the cap down: OK", x, 698, 14, Ui.Dim); if (p.C != null) { float r = GetViewportRect().Size.X/p.S; p.Osd(p.Fit(Device ?? "", 16, r - Narrow - 40), r - 24, 30, 16, Ui.Text, 1); }
     }
     void Line(Pen p, float x, ref float y, float w, int row, string name, string about, Action ok) {
-      const float h = 54; int id = Add(p, new Item { Row = row, Ok = ok }, x, y, w, h); bool f = id == focus; p.Fill(x, y, w, h, f ? Ui.Accent : id == hover ? hoverFill : selFill);
-      p.Text(name, x + 18, y + h/2, 22, f ? Ui.Dark : Ui.Text, -1, true); p.Text(about, x + w - 14, y + h/2 + 1, 15, f ? Ui.Dark : Ui.Dim, 1); y += h + 6;
+      const float h = 50; int id = Add(p, new Item { Row = row, Ok = ok }, x, y, w, h); bool f = id == focus; p.Fill(x, y, w, h, f ? Ui.Accent : id == hover ? hoverFill : selFill);
+      p.Text(name, x + 18, y + h/2, 22, f ? Ui.Dark : Ui.Text, -1, true); p.Text(p.Fit(about, 15, 190), x + w - 14, y + h/2 + 1, 15, f ? Ui.Dark : Ui.Dim, 1); y += h + 6;
     }
+    // no control at all, so that a cap that is still pushed can't choose anything. The three marks move as long as the program is alive
+    void WaitPage(Pen p) { p.Text("PROP WASH", 40, 56, 40, Ui.Text, -1, true); int cut = wait.IndexOf("\n"); if (cut >= 0) { p.Text(wait.Substring(0, cut), 40, 132, 24, Ui.Accent, -1, true); p.Para(wait.Substring(cut + 1), 40, 176, 1100, 20, 30, Ui.Text); return; } p.Text(p.Fit(wait, 24, 1200, true), 40, 132, 24, Ui.Text, -1, true); p.Text("This takes a few seconds, and only once.", 40, 164, 16, Ui.Dim); int on = (int)(Time.GetTicksMsec()/400%3); for (int i = 0; i < 3; i++) if (i == on) p.Fill(40 + i*20, 190, 12, 12, Ui.Accent); else p.Box(40 + i*20, 190, 12, 12, Ui.Off); }
     int Stars(string lesson) { return Progress == null ? 0 : Math.Clamp(Progress.Stars(lesson), 0, 3); }
     static readonly Best nothing = new Best(); Best Mine(string course, Mode m) { return Progress == null ? nothing : Progress.Race(course, m); }
     // what was reached before the flight that is just being flown, so that the result page can say what has changed
     readonly Dictionary<string, double> before = new Dictionary<string, double>();
     void Begin(string lesson, bool watch) { if (lesson == null) return; before[lesson] = Stars(lesson); Learn?.Invoke(lesson, watch); }
+    Best Scored(string id, Mode m) { return Progress == null ? nothing : Progress.Played(id, m); }
+    void Enter(string id, Mode m) { var g = Wash.Games.Find(id); if (g == null) return; if (g.Only != null) m = g.Only.Value; else if (Settings.RaceMode != m) { Settings.RaceMode = m; Changed(); } before["game." + id + m] = Scored(id, m).Time; Play?.Invoke(id, m); }
     void Compete(string course, Mode m) { if (course == null) return; before[course + m] = Mine(course, m).Time; if (Settings.RaceMode != m) { Settings.RaceMode = m; Changed(); } Race?.Invoke(course, m); }
   }
 }

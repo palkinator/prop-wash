@@ -2,8 +2,8 @@
 namespace Wash {
   using System.Collections.Generic;
 
-  public enum Cam { Fpv, Chase, Ground }                // from the drone, behind the drone, eyes of the pilot standing at Meadow.Watch
-  public class Other { public Pose At = Pose.Identity; public int Colour; public bool Ghost; public string Name = ""; } // another drone in the race; Ghost: the player's own best run, drawn as a thin shape of light
+  public enum Cam { Fpv, Chase, Ground }                // from the drone, behind the drone, eyes of the pilot standing at Place.Watch
+  public class Other { public Pose At = Pose.Identity; public int Colour, Model; public bool Ghost; public string Name = ""; } // another drone in the race; Ghost: the player's own best run, drawn as a thin shape of light
   public class ViewState {
     public Pose Drone = Pose.Identity;                  // where it is now
     public Pose Eye = Pose.Identity;                    // where it was when the camera took the picture (video delay); the FPV camera uses this one
@@ -11,6 +11,7 @@ namespace Wash {
     public Cam Camera; public V3 V, Wind;               // speed of the drone and wind at 3 m height, world
     public double[] Rpm = new double[4], Push = new double[4], Prop = { 1, 1, 1, 1 }; // rad/s; thrust in N; 1 whole .. 0 gone. Order: rear right, front right, rear left, front left
     public double Ground, Time; public bool Off;        // height above the ground, seconds, motors switched off
+    public int Model, Paint;                            // which drone the player has chosen, see Models
     public bool Free;                                   // free camera: the picture is taken at Eye itself, straight ahead, and the drone is not drawn. Camera is always Fpv then
     public Challenge Task;                              // the lesson or race being flown, or null: Marks, Target and Then of Course.Gates
     public readonly List<Other> Others = new List<Other>();
@@ -25,13 +26,13 @@ namespace Wash {
     public bool Landed = true, Crashed, Off, LowBattery, Empty, OutOfRange, Recentre; // Recentre: the drone waits until the cap is let go
     public int Broken; public double Signal = 1, Dirty; // broken props; radio 0..1; 0..1 flying in its own wash
     public Cam Camera; public string Note = "";         // short line for the pilot, or empty
-    public bool Mouse, Muted, Sticks = true; public string MouseName = ""; public double Fps;
+    public bool Mouse, Pad, Muted, Sticks = true; public string MouseName = ""; public double Fps;
     public Challenge Task; public bool Watching;        // the lesson or race being flown, or null; Watching: the teacher is flying, the player looks on
     public int Gear; public double Reach;                // free camera: which speed (index in FreeCam.Speeds) and how many m/s that is. Sticks above: show the cap indicator
   }
   public class ModeStats { public double Time, Top; public int Crashes, Gates; public double Shake; } // per way of steering, this session: seconds in the air, highest speed km/h, crashes, gates, how restless the cap was (reversals per second)
   public class SoundState {
     public double[] Rpm = new double[4], Prop = { 1, 1, 1, 1 }, Push = new double[4]; // as in ViewState
-    public double Air, Dirty, Distance, Ground; public bool Leaves, Off, Outside;     // speed against the air m/s; own wash 0..1; metres from the listener (0 in the FPV view); height; in a tree; motors off; heard from outside
+    public double Air, Dirty, Distance, Ground, Road; public bool Leaves, Off, Outside;     // speed against the air m/s; own wash 0..1; metres from the listener (0 in the FPV view); height; Road: how loud the traffic is, 0..1; in a tree; motors off; heard from outside
   }
 }

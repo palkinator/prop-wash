@@ -12,7 +12,7 @@ namespace Wash {
     void MakeThings() {
       var jobs = new List<Action<Shapes3>>(); var near = new List<List<Beam>>(); Action<List<Beam>, Action<Shapes3>> add = (b, a) => { near.Add(b); jobs.Add(a); };
       foreach (V3 c in new[] { Meadow.Shed, Meadow.Tower }) { var b = M.Beams.FindAll(x => new V3(x.At.P.X - c.X, x.At.P.Y - c.Y, 0).Len < 12); add(b, s => { s.Rnd.NextDouble(); foreach (var x in b) Timber(s, x); }); }
-      add(null, s => { foreach (var p in M.Bales) BaleOf(s, p); }); add(null, s => { MatOf(s); Camp(s); foreach (var f in M.Flags) { s.Ink(0.80, 0.81, 0.82, Mat.Metal); s.Rod(f.P - V3.UZ*0.1, f.P + V3.UZ*3.6, 0.022, 10); s.Ink(0.15, 0.15, 0.16, Mat.Rubber); s.Rod(f.P - V3.UZ*0.02, f.P + V3.UZ*0.35, 0.026, 10); s.Ball(f.P + V3.UZ*3.6, 0.028, 10); } });
+      add(null, s => { foreach (var p in F.Bales) BaleOf(s, p); }); add(null, s => { MatOf(s, Meadow.Pad); Camp(s); foreach (var f in F.Flags) { s.Ink(0.80, 0.81, 0.82, Mat.Metal); s.Rod(f.P - V3.UZ*0.1, f.P + V3.UZ*3.6, 0.022, 10); s.Ink(0.15, 0.15, 0.16, Mat.Rubber); s.Rod(f.P - V3.UZ*0.02, f.P + V3.UZ*0.35, 0.026, 10); s.Ball(f.P + V3.UZ*3.6, 0.028, 10); } });
       var made = new List<Geo.Part>[jobs.Count]; Parallel.For(0, jobs.Count, i => { var s = new Shapes3(); jobs[i](s); if (near[i] != null) Shelter(s.G, near[i]); made[i] = s.G.Parts(); }); things.AddRange(made);
       var c2 = new Shapes3(); Sail(c2); flagCloth = c2.G.Parts(); MakeDrone();
     }
@@ -61,8 +61,8 @@ namespace Wash {
     }
 
     // ---------- landing mat, flags, the pilot's place ----------
-    static void MatOf(Shapes3 s) {
-      V3 orange = new V3(0.88, 0.36, 0.07), white = new V3(0.92, 0.92, 0.90); s.In(new Pose(Meadow.Pad, Quat.Identity), () => { s.Ink(orange, Mat.Cloth); s.Lathe(64, false, 0.60, 0.0002, 0.598, 0.0016, 0.45, 0.0018, 0, 0.0018); s.Ink(0.10, 0.10, 0.11, Mat.Cloth); s.Lathe(64, false, 0.602, 0.0004, 0.601, 0.0032, 0.586, 0.0032, 0.585, 0.0012); s.Ink(white, Mat.Cloth); s.Lathe(64, false, 0.50, 0.0022, 0.50, 0.0026, 0.445, 0.0026, 0.445, 0.0022);
+    static void MatOf(Shapes3 s, V3 pad) {
+      V3 orange = new V3(0.88, 0.36, 0.07), white = new V3(0.92, 0.92, 0.90); s.In(new Pose(pad, Quat.Identity), () => { s.Ink(orange, Mat.Cloth); s.Lathe(64, false, 0.60, 0.0002, 0.598, 0.0016, 0.45, 0.0018, 0, 0.0018); s.Ink(0.10, 0.10, 0.11, Mat.Cloth); s.Lathe(64, false, 0.602, 0.0004, 0.601, 0.0032, 0.586, 0.0032, 0.585, 0.0012); s.Ink(white, Mat.Cloth); s.Lathe(64, false, 0.50, 0.0022, 0.50, 0.0026, 0.445, 0.0026, 0.445, 0.0022);
         foreach (int k in new[] { -1, 1 }) s.Poly(V3.UZ, new V3(-0.24, k*0.17 - 0.042, 0.0026), new V3(0.24, k*0.17 - 0.042, 0.0026), new V3(0.24, k*0.17 + 0.042, 0.0026), new V3(-0.24, k*0.17 + 0.042, 0.0026)); s.Poly(V3.UZ, new V3(-0.042, -0.128, 0.0026), new V3(0.042, -0.128, 0.0026), new V3(0.042, 0.128, 0.0026), new V3(-0.042, 0.128, 0.0026));
         s.Poly(V3.UZ, new V3(0.30, -0.06, 0.0027), new V3(0.30, 0.06, 0.0027), new V3(0.39, 0, 0.0027)); // towards the first gate
         for (int i = 0; i < 6; i++) { double a = i*Math.PI/3 + 0.5; s.Ink(0.75, 0.76, 0.78, Mat.Metal); s.In(new Pose(Shapes3.Cyl(0.572, a, 0), Quat.Identity), () => s.Ring(0.006, 0.012, 0.001, 0.005, 0.001, 12)); } });
@@ -74,23 +74,23 @@ namespace Wash {
     // folding table with batteries, a camp chair, a bag; for the collisions they are in Meadow.Camp, somewhat simpler
     void Camp(Shapes3 s) {
       V3 black = new V3(0.10, 0.10, 0.11), alu = new V3(0.75, 0.76, 0.78), green = new V3(0.22, 0.27, 0.20); Action<V3, V3, double> tube = (p, q, r) => s.Rod(p, q, r, 10);
-      s.In(new Pose(M.Table, Quat.Axis(V3.UZ, Meadow.TableYaw)), () => {
+      s.In(new Pose(F.Table, Quat.Axis(V3.UZ, Meadow.TableYaw)), () => {
         s.Ink(0.55, 0.52, 0.47); s.Box(new V3(0, 0, 0.700), new V3(0.27, 0.42, 0.012), 0.004); s.Ink(alu, Mat.Metal); s.Box(new V3(0, 0, 0.684), new V3(0.265, 0.415, 0.008), 0.003); for (int k = -1; k <= 1; k += 2) { tube(new V3(-0.23, k*0.36, 0.0), new V3(0.22, k*0.36, 0.68), 0.010); tube(new V3(0.23, k*0.345, 0.0), new V3(-0.22, k*0.345, 0.68), 0.010); } tube(new V3(-0.22, -0.36, 0.03), new V3(-0.22, 0.36, 0.03), 0.008); tube(new V3(0.22, -0.345, 0.03), new V3(0.22, 0.345, 0.03), 0.008);
         for (int i = 0; i < 3; i++) { s.In(new Pose(new V3(0.10 - 0.035*i, -0.22 + 0.055*i, 0.712 + 0.0215), Quat.Axis(V3.UZ, 0.15*i - 0.1)), () => { s.Ink(0.12, 0.12, 0.13, Mat.Rubber); s.Box(V3.Zero, new V3(0.038, 0.0185, 0.021), 0.004); s.Ink(0.86, 0.36, 0.07, Mat.Rubber); s.Box(V3.Zero, new V3(0.018, 0.0187, 0.0212), 0.004); s.Ink(0.80, 0.65, 0.10); s.Box(new V3(-0.062, 0.01, -0.012), new V3(0.008, 0.008, 0.0045), 0.001); s.Ink(0.6, 0.05, 0.04, Mat.Rubber); s.Pipe(0.0018, 0.01, 6, new V3(-0.037, 0.006, 0.010), new V3(-0.055, 0.006, 0.004), new V3(-0.056, 0.007, -0.012)); }); }
         s.In(new Pose(new V3(-0.02, 0.16, 0.712), Quat.Axis(V3.UZ, 0.5)), () => { s.Ink(black, Mat.Rubber); s.Box(new V3(0, 0, 0.028), new V3(0.10, 0.075, 0.028), 0.012); s.Ink(0.18, 0.19, 0.20); s.Box(new V3(0.0, 0, 0.057), new V3(0.05, 0.04, 0.002), 0.001); s.Ink(0.05, 0.10, 0.11, Mat.Glass); s.Box(new V3(-0.045, 0, 0.0585), new V3(0.02, 0.03, 0.0015), 0.0005); }); // charger
         s.Ink(0.30, 0.42, 0.55, Mat.Glass); s.In(new Pose(-0.17, -0.30, 0.712), () => { s.Lathe(20, false, 0, 0, 0.030, 0, 0.033, 0.006, 0.033, 0.15, 0.026, 0.175, 0.014, 0.19, 0.014, 0.20, 0, 0.20); s.Ink(0.85, 0.85, 0.85); s.Drum(0.016, 0.196, 0.214, 0.002, 16); });
       });
-      s.In(new Pose(M.Chair, Quat.Axis(V3.UZ, Meadow.ChairYaw)), () => { // camp chair, looking along +x
+      s.In(new Pose(F.Chair, Quat.Axis(V3.UZ, Meadow.ChairYaw)), () => { // camp chair, looking along +x
         s.Ink(0.30, 0.31, 0.33, Mat.Metal); foreach (int k in new[] { -1, 1 }) { double y = k*0.27; tube(new V3(0.24, y, 0.01), new V3(-0.20, y*0.96, 0.46), 0.009); tube(new V3(-0.24, y, 0.01), new V3(0.22, y*0.96, 0.44), 0.009); tube(new V3(-0.18, y*0.97, 0.40), new V3(-0.36, y*0.93, 0.93), 0.009); tube(new V3(0.22, y, 0.02), new V3(0.22, y, 0.62), 0.009); s.Ink(green*0.8, Mat.Cloth); s.Box(new V3(-0.03, y, 0.625), new V3(0.27, 0.030, 0.006), 0.004); s.Ink(0.30, 0.31, 0.33, Mat.Metal); } tube(new V3(0.24, -0.27, 0.02), new V3(-0.24, 0.27, 0.02), 0.008); tube(new V3(-0.24, -0.27, 0.02), new V3(0.24, 0.27, 0.02), 0.008);
         s.Ink(green, Mat.Cloth); foreach (int g in new[] { 1, -1 }) { V3 o = V3.UZ*g; s.Sheet((u, v) => new V3(-0.21 + 0.44*u, (v - 0.5)*0.53, 0.445 - 0.055*Math.Sin(Math.PI*v)*Math.Sin(Math.PI*(0.15 + 0.7*u)) + 0.0015*g), 8, 10, q => o); V3 f = new V3(1, 0, 0.35)*g; s.Sheet((u, v) => new V3(-0.195 - 0.155*u - 0.045*Math.Sin(Math.PI*v) + 0.0015*g, (v - 0.5)*0.51, 0.44 + 0.47*u), 6, 10, q => f); }
       });
-      s.In(new Pose(M.Bag, Quat.Axis(V3.UZ, Meadow.BagYaw)), () => { // rucksack
+      s.In(new Pose(F.Bag, Quat.Axis(V3.UZ, Meadow.BagYaw)), () => { // rucksack
         s.Grain = 2; s.Ink(0.15, 0.17, 0.20, Mat.Cloth); s.In(new Pose(V3.Zero, Quat.Axis(V3.UY, -0.10)), () => { s.Prism(0.0, 0.46, 0.045, Rounded(0.10, 0.15, 0.06, 5)); s.In(new Pose(0.105, 0, 0.04), () => s.Prism(0, 0.24, 0.02, Rounded(0.04, 0.115, 0.03, 5))); s.Ink(0.86, 0.36, 0.07, Mat.Cloth); s.Box(new V3(0.146, 0, 0.24), new V3(0.002, 0.09, 0.004), 0.001); s.Ink(black, Mat.Rubber); s.Pipe(0.009, 0.03, 8, new V3(-0.06, -0.05, 0.45), new V3(-0.06, -0.05, 0.51), new V3(-0.06, 0.05, 0.51), new V3(-0.06, 0.05, 0.45)); foreach (int k in new[] { -1, 1 }) s.Pipe(0.012, 0.05, 8, new V3(-0.09, k*0.08, 0.42), new V3(-0.16, k*0.09, 0.36), new V3(-0.15, k*0.10, 0.14), new V3(-0.09, k*0.11, 0.06)); }); s.Grain = 0; });
     }
 
     void BuildThings() {
       foreach (var t in things) AddChild(new MeshInstance3D { Mesh = Geo.Upload(t, Skin) }); things.Clear();
-      var cloth = Variant("things", "CLOTH\n#define MAT 4"); cloth.SetShaderParameter("noise", noiseTex); var mesh = Geo.Upload(flagCloth, m => cloth); mesh.CustomAabb = new Aabb(new Vector3(-0.8f, 0.8f, -0.8f), new Vector3(1.8f, 3, 1.6f)); foreach (var f in M.Flags) { var n = new MeshInstance3D { Mesh = mesh, Position = G(f.P) }; AddChild(n); sails.Add(n); sailYaw.Add(0.4); }
+      var cloth = Variant("things", "CLOTH\n#define MAT 4"); cloth.SetShaderParameter("noise", noiseTex); var mesh = Geo.Upload(flagCloth, m => cloth); mesh.CustomAabb = new Aabb(new Vector3(-0.8f, 0.8f, -0.8f), new Vector3(1.8f, 3, 1.6f)); foreach (var f in F.Flags) { var n = new MeshInstance3D { Mesh = mesh, Position = G(f.P) }; AddChild(n); sails.Add(n); sailYaw.Add(0.4); }
     }
     void ShowThings(ViewState s, double dt) { // the flags turn with the wind
       double w = Math.Sqrt(s.Wind.X*s.Wind.X + s.Wind.Y*s.Wind.Y), to = Math.Atan2(s.Wind.Y, s.Wind.X); for (int i = 0; i < sails.Count; i++) { if (w > 0.3) sailYaw[i] += Math.IEEERemainder(to + 0.10*Math.Sin(clock*0.7 + i*2) - sailYaw[i], 2*Math.PI)*Math.Min(1, dt*w*0.5); sails[i].Rotation = new Vector3(0, (float)sailYaw[i], 0); }

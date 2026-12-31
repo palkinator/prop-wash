@@ -23,6 +23,7 @@ namespace Wash {
   public struct Leaves { public V3 P; public double R, Thick; } // ball of twigs and leaves: slows the drone down and tangles the props
 
   public class World {
+    public readonly List<Mover> Movers = new List<Mover>(); // what drives around right now
     public readonly List<Solid> Solids = new List<Solid>(); public readonly List<Leaves> Green = new List<Leaves>();
     public virtual double Ground(double x, double y) { return 0; }
     public V3 GroundN(double x, double y) { const double e = 0.05; return new V3(Ground(x - e, y) - Ground(x + e, y), Ground(x, y - e) - Ground(x, y + e), 2*e).Unit; }
@@ -41,7 +42,7 @@ namespace Wash {
     public void Take(List<Solid> gone) { const double m = 0.5; foreach (var s in gone) for (int x = C(s.Lo.X - m); x <= C(s.Hi.X + m); x++) for (int y = C(s.Lo.Y - m); y <= C(s.Hi.Y + m); y++) { List<Solid> l; if (solid.TryGetValue(Key(x, y), out l)) l.Remove(s); } }
     public List<Solid> SolidsAt(V3 p) { List<Solid> l; return solid.TryGetValue(Key(C(p.X), C(p.Y)), out l) ? l : none; }
     public List<Leaves> GreenAt(V3 p) { List<Leaves> l; return green.TryGetValue(Key(C(p.X), C(p.Y)), out l) ? l : bare; }
-    public double Clear(V3 p) { double d = p.Z - Ground(p.X, p.Y); V3 n; foreach (var s in SolidsAt(p)) d = Math.Min(d, s.Dist(p, out n)); return d; } // exact only up to half a metre
+    public double Clear(V3 p) { double d = p.Z - Ground(p.X, p.Y); V3 n; foreach (var s in SolidsAt(p)) d = Math.Min(d, s.Dist(p, out n)); foreach (var m in Movers) if ((m.At.P - p).Len < m.Reach + 0.6) { V3 q = m.At.Inv*p; foreach (var s in m.Parts) d = Math.Min(d, s.Dist(q, out n)); } return d; } // exact only up to half a metre
     // is the straight line between two points free, for the radio picture: metres of wood and leaves in the way
     public double Blocked(V3 a, V3 b) { double sum = 0, l = (b - a).Len; int n = (int)Math.Min(120, l/1.5) + 1; V3 q; for (int i = 1; i < n; i++) { V3 p = V3.Lerp(a, b, i/(double)n); double w = l/n; if (p.Z < Ground(p.X, p.Y)) { sum += 4*w; continue; } foreach (var s in SolidsAt(p)) if (s.Dist(p, out q) < 0) { sum += 2*w; break; } foreach (var g in GreenAt(p)) if ((p - g.P).Len2 < g.R*g.R) { sum += w*g.Thick; break; } } return sum; }
 

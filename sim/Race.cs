@@ -37,7 +37,7 @@ namespace Wash {
     }
   }
 
-  public class CourseInfo { public string Id, Name, Text; public int Laps, Level; public double Length, Gold, Silver, Bronze; public Func<Course> Make;
+  public class CourseInfo { public string Id, Name, Text; public Where Where; public int Laps, Level; public double Length, Gold, Silver, Bronze; public Func<Course> Make;
     public double Slow = 1; public double Goal(int medal, Mode m) { double g = m == Mode.Angle ? Math.Round(Gold*Slow) : Gold; return medal == 3 ? g : medal == 2 ? m == Mode.Angle && Slow > 1 ? Math.Round(Math.Sqrt(g*Bronze)) : Silver : Bronze; } // time for a medal; Slow: where Angle can't be as quick as Acro, by how much its gold is longer
   } // Level 1 easy .. 5; Length of a lap in metres; times for the whole race in seconds
 
@@ -78,10 +78,10 @@ namespace Wash {
 
     // after a crash: just behind the gate passed last, or above the start, facing the next one
     public override void Back(Drone d, out V3 at, out double yaw) {
-      astray = false; int n = Course.Order.Count; Gate last = Done > 0 ? Course.Gates[Course.Order[(Done - 1)%n]] : null; V3 p = last == null ? new V3(Start.X, Start.Y, Meadow.Hill(Start.X, Start.Y) + 2) : last.At.P; bool found = last == null && Free(d.W, p);
-      if (last != null) { bool flat = Math.Abs(last.At.X.Z) < 0.7; foreach (double far in new[] { 2.0, 2.5, 1.5, 3.0, 3.5, 1.2, 4.0, 5.0 }) { foreach (double side in new[] { 0, 0.7, -0.7, 1.4, -1.4 }) { V3 q = last.At*new V3(far, side, 0); double g = Meadow.Hill(q.X, q.Y); if (flat) q.Z = Math.Max(q.Z, g + 1.2); else if (q.Z < g + 0.9) continue; if (Free(d.W, q)) { p = q; found = true; break; } } if (found) break; } }
-      for (double r = 0; !found && r < 12; r += 0.5) for (int k = 0; k < 12 && !found; k++) { V3 q = p + new V3(r*Math.Cos(k*Math.PI/6), r*Math.Sin(k*Math.PI/6), r*0.5); q.Z = Math.Max(q.Z, Meadow.Hill(q.X, q.Y) + 1.2); if (Free(d.W, q)) { p = q; found = true; } }
-      yaw = Yaw; if (Target >= 0) { V3 to = Course.Gates[Target].At.P - p; if (to.X*to.X + to.Y*to.Y > 0.25) yaw = Math.Atan2(to.Y, to.X); } at = new V3(p.X, p.Y, p.Z - Meadow.Hill(p.X, p.Y));
+      astray = false; int n = Course.Order.Count; Gate last = Done > 0 ? Course.Gates[Course.Order[(Done - 1)%n]] : null; V3 p = last == null ? new V3(Start.X, Start.Y, Course.H(Start.X, Start.Y) + 2) : last.At.P; bool found = last == null && Free(d.W, p);
+      if (last != null) { bool flat = Math.Abs(last.At.X.Z) < 0.7; foreach (double far in new[] { 2.0, 2.5, 1.5, 3.0, 3.5, 1.2, 4.0, 5.0 }) { foreach (double side in new[] { 0, 0.7, -0.7, 1.4, -1.4 }) { V3 q = last.At*new V3(far, side, 0); double g = Course.H(q.X, q.Y); if (flat) q.Z = Math.Max(q.Z, g + 1.2); else if (q.Z < g + 0.9) continue; if (Free(d.W, q)) { p = q; found = true; break; } } if (found) break; } }
+      for (double r = 0; !found && r < 12; r += 0.5) for (int k = 0; k < 12 && !found; k++) { V3 q = p + new V3(r*Math.Cos(k*Math.PI/6), r*Math.Sin(k*Math.PI/6), r*0.5); q.Z = Math.Max(q.Z, Course.H(q.X, q.Y) + 1.2); if (Free(d.W, q)) { p = q; found = true; } }
+      yaw = Yaw; if (Target >= 0) { V3 to = Course.Gates[Target].At.P - p; if (to.X*to.X + to.Y*to.Y > 0.25) yaw = Math.Atan2(to.Y, to.X); } at = new V3(p.X, p.Y, p.Z - Course.H(p.X, p.Y));
     }
     static bool Free(World w, V3 p) { if (w.Clear(p) < 0.47 || w.Clear(p - V3.UZ*0.4) < 0.46) return false; foreach (var g in w.GreenAt(p)) if ((g.P - p).Len < g.R + 0.32) return false; return true; } // as strict as Main.Lift, so that it stays where it is
   }

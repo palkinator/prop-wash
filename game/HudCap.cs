@@ -18,6 +18,7 @@ namespace Wash {
       int one = u != 0 ? a : b, k = u != 0 ? u : v; return ask[one, k > 0 ? 1 : 0] + (Math.Abs(k) == 1 && (i == 1 || i == 3) ? " a little" : ""); }
 
     void PaintStrip(Pen p) {
+      if (st.Pad) { PadStrip(p); return; }
       int m = (int)st.Mode; bool free = Loose; p.Fill(0, 0, StripW, StripH, Ui.Plate); if (st.Watching) p.Fill(0, 0, StripW, 3, Ui.Amber);
       for (int i = 0; i < 4; i++) {
         string a = Ask(i); bool on = does[m][i] != null, want = a != null; float x = textX[i]; if (i < 2) Field(p, i == 0 ? slideX : tiltX, on && (i == 1 || free), on, want);
@@ -34,7 +35,7 @@ namespace Wash {
     // where the amber frame stands: a small wish is drawn at least this far from the middle, so that its side can be seen
     double Goal(int i) { int k = Wanted(i); if (k == 0) return 0; double v = Math.Clamp(st.Task.Cue[i], -1, 1); return Math.Sign(v)*Math.Max(Math.Abs(v), 0.36); }
     void PaintMarks(Pen p) {
-      if (p.C == null) return; Color on = st.Recentre ? Ui.Off : Ui.Accent; bool acro = st.Mode == Mode.Acro, lean = Math.Abs(Cap(3)) > 0.2 || Math.Abs(Cap(4)) > 0.2; // in Angle a tilted cap counts instead of the slide
+      if (st.Pad) { PadMarks(p); return; } if (p.C == null) return; Color on = st.Recentre ? Ui.Off : Ui.Accent; bool acro = st.Mode == Mode.Acro, lean = Math.Abs(Cap(3)) > 0.2 || Math.Abs(Cap(4)) > 0.2; // in Angle a tilted cap counts instead of the slide
       if (Wanted(0) != 0 || Wanted(1) != 0) Frame(p, slideX, Goal(0), Goal(1)); if (Wanted(3) != 0 || Wanted(4) != 0) Frame(p, tiltX, Goal(4), Goal(3)); Vector2 c = Dial(p);
       if (Wanted(5) != 0) { var g = Vector2.Up.Rotated((float)Goal(5)*Mathf.Pi/3); Vector2 q = c + g*32*p.S; p.Stroke(c + g*12*p.S, q, 2, new Color(Ui.Amber, 0.6f)); Ring(p, q, 7); } if (Wanted(2) != 0) { float gy = T + B/2 - (float)Goal(2)*(B/2 - 4); for (float k = 0; k < 2; k++) p.Box(liftX - 4 - k, gy - 6 - k, 22 + 2*k, 12 + 2*k, Ui.Amber); }
       if (Loose) Dot(p, slideX, Cap(0), Cap(1), on); else Dot(p, slideX, 0, Cap(1), acro || lean ? Ui.Off : on); Dot(p, tiltX, Cap(4), Cap(3), on);
@@ -49,7 +50,7 @@ namespace Wash {
     static void Frame(Pen p, float x, double r, double f) { Ring(p, p.At(x + B/2, T + B/2) + new Vector2((float)r, -(float)f)*(B/2 - 7)*p.S, 7.5f); }
     static void Ring(Pen p, Vector2 q, float half) { float e = half*p.S; p.C.DrawRect(new Rect2(q - new Vector2(e, e), new Vector2(2*e, 2*e)), Ui.Amber, false, Mathf.Max(1.5f, 2*p.S)); }
     void PaintFigures(Pen p) {
-      if (!Lever) return; float x = textX[3]; if (Wanted(2) == 0) p.Text(num[15].Get(st.Throttle*100, 0, " %"), x + Ui.Width("throttle ", p.Px(14))/p.S + 3, 38, 14, Ui.Text); float a = p.Text(st.Hold ? "let go: stays, " : "let go: ", x, 58, 14, Ui.Dim); p.Text(num[16].Get(st.Hover*100, 0, " %"), x + a + p.Text("hover ", x + a, 58, 14, Hov), 58, 14, Hov);
+      if (st.Pad) { PadFigures(p); return; } if (!Lever) return; float x = textX[3]; if (Wanted(2) == 0) p.Text(num[15].Get(st.Throttle*100, 0, " %"), x + Ui.Width("throttle ", p.Px(14))/p.S + 3, 38, 14, Ui.Text); float a = p.Text(st.Hold ? "let go: stays, " : "let go: ", x, 58, 14, Ui.Dim); p.Text(num[16].Get(st.Hover*100, 0, " %"), x + a + p.Text("hover ", x + a, 58, 14, Hov), 58, 14, Hov);
     }
   }
 }

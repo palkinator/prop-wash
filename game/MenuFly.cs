@@ -5,24 +5,27 @@ namespace Wash {
   public partial class Menu {
     static readonly string[] wayNames = { "Acro", "Angle", "Free camera" };
     string Way(int m) {
-      return m == 0 ? "The cap sets how fast the drone turns, and nothing levels it. Let go and it stops turning, but stays tilted. The most freedom, for loops, rolls and gaps. Needs the most practice."
-        : m == 1 ? "Slide the cap forward to set the speed, tilt it to lean, twist it to turn. Let go and the drone levels" + (Settings.Brake ? ", brakes and stops" : " and slides on") + ". It keeps its height by itself. The steadiest way, for training."
-        : "No drone, only a camera. It moves and turns with the cap in all six directions, without gravity, and stops when you let go. For looking around, or for carrying the drone to any place."; }
+      return m == 0 ? "The cap sets how fast the drone turns, and nothing levels it. Let go and it stays tilted. For loops, rolls and gaps. Needs the most practice."
+        : m == 1 ? "Slide the cap forward for speed, tilt it to lean, twist it to turn. Let go and the drone levels" + (Settings.Brake ? ", brakes and stops" : " and slides on") + ". It keeps its height by itself."
+        : "No drone, only a camera that goes where the cap goes and stops when you let go. For looking around, or for carrying the drone to any place."; }
+    static readonly string[] placeTexts = { "Grass, trees, a shed and six gates. Wide and quiet.", "Streets, yards, a canal, towers and a building site, with traffic." };
     void FlyPage(Pen p) {
-      var s = Settings; const float x = 40, w = 512; p.Text("FREE FLIGHT", x, 48, 30, Ui.Text, -1, true); p.Text("The whole meadow, no task, no clock.", x, 80, 16, Ui.Dim); Head(p, "WAY OF STEERING", x, 118, w); float y = 139;
-      for (int i = 0; i < 3; i++, y += 124) {
-        int m = i; int id = Add(p, new Item { Row = i, Ok = () => { Pick((Mode)m); Fly?.Invoke((Mode)m); } }, x, y, w, 116); bool f = id == focus, sel = (int)s.Mode == i;
-        p.Fill(x, y, w, 116, f ? focusFill : id == hover ? hoverFill : selFill); if (f) p.Fill(x, y, 4, 116, Ui.Accent); p.Text(wayNames[i], x + 18, y + 21, 20, Ui.Text, -1, true); p.Text(sel ? "flown last" : "", x + w - 14, y + 21, 14, Ui.Dim, 1); p.Para(Way(i), x + 18, y + 47, w - 34, 15, 20, Ui.Text, 3);
+      var s = Settings; const float x = 40, w = 552, ch = 94; p.Text("FREE FLIGHT", x, 48, 30, Ui.Text, -1, true); p.Text("No task, no clock.", x, 78, 16, Ui.Dim);
+      Head(p, "PLACE", x, 108, w); Action<int> place = v => { v = Math.Clamp(v, 0, 1); if ((int)s.Place == v) return; s.Place = (Where)v; Changed(); }; int pid = Add(p, new Item { Row = 0, Adj = d => place((int)s.Place + d), Ok = () => place(1 - (int)s.Place) }, x, 0, 0, 0); Seg(p, pid, x, 130, w/2, 36, placeNames, (int)s.Place, place); p.Text(placeTexts[Math.Clamp((int)s.Place, 0, 1)], x, 184, 15, Ui.Text);
+      Head(p, "WAY OF STEERING", x, 216, w); float y = 237;
+      for (int i = 0; i < 3; i++, y += ch + 8) {
+        int m = i; int id = Add(p, new Item { Row = i + 1, Ok = () => { Pick((Mode)m); Fly?.Invoke((Mode)m); } }, x, y, w, ch); bool f = id == focus, sel = (int)s.Mode == i;
+        p.Fill(x, y, w, ch, f ? focusFill : id == hover ? hoverFill : selFill); if (f) p.Fill(x, y, 4, ch, Ui.Accent); p.Text(wayNames[i], x + 18, y + 20, 20, Ui.Text, -1, true); p.Text(sel ? "flown last" : "", x + w - 14, y + 20, 14, Ui.Dim, 1); p.Para(Way(i), x + 18, y + 46, w - 34, 15, 20, Ui.Text, 3);
       }
-      y = 530; p.Text("THROTTLE WHEN YOU LET GO, ACRO AND ANGLE", x, y, 14, Ui.Dim, -1, true); Throttle(p, x, y + 15, 180, 3); p.Text(s.Hold ? "Lifting the cap changes the throttle, it stays there." : "The centre of the cap always carries the drone.", x, y + 68, 15, Ui.Text);
-      Button(p, x, 632, 140, "Back", 4, Return); p.Text("Arrows or slide the cap: choose     Enter or push the cap down: fly", x, 698, 14, Ui.Dim);
+      y = 556; p.Text("THROTTLE WHEN YOU LET GO, ACRO AND ANGLE", x, y, 14, Ui.Dim, -1, true); Throttle(p, x, y + 14, 180, 4); p.Text(s.Hold ? "Lifting changes it." : "The centre is hover.", x + 376, y + 31, 15, Ui.Text);
+      Button(p, x, 630, 140, "Back", 5, Return); p.Text("Arrows or slide the cap: choose     Enter or push the cap down: fly", x, 698, 14, Ui.Dim);
     }
     void Throttle(Pen p, float x, float y, float w, int row) { var s = Settings; Action<bool> hold = v => { if (v != s.Hold) { s.Hold = v; Changed(); } }; int id = Add(p, new Item { Row = row, Adj = d => hold(d > 0), Ok = () => hold(!s.Hold) }, x, y, 0, 0); Seg(p, id, x, y, w, 34, holds, s.Hold ? 1 : 0, i => hold(i == 1)); }
 
     // ---------- pause ----------
     void PausePage(Pen p) {
-      var t = state.Task; var lesson = t as Lesson; var race = t as Wash.Race; string bat = state.Mode == Mode.Free ? "" : Ui.F(state.Charge*100, 0) + " % battery"; const float x = 40, w = 372; float y = 80; int row = 0;
-      Title(p, lesson != null ? "PAUSED: LESSON" : race != null ? "PAUSED: RACE" : "PAUSED", t == null ? (state.Mode == Mode.Free ? "Free camera" : Ui.Clock(state.Time) + " in the air, " + bat) : bat); Action<string, Action> button = (name, ok) => { Button(p, x, y, w, name, row++, ok, row == 1); y += 46; };
+      var t = state.Task; var lesson = t as Lesson; var race = t as Wash.Race; var play = t as Game; string bat = state.Mode == Mode.Free ? "" : Ui.F(state.Charge*100, 0) + " % battery"; const float x = 40, w = 372; float y = 80; int row = 0;
+      Title(p, lesson != null ? "PAUSED: LESSON" : race != null ? "PAUSED: RACE" : play != null ? "PAUSED: GAME" : "PAUSED", t == null ? (state.Mode == Mode.Free ? "Free camera" : Ui.Clock(state.Time) + " in the air, " + bat) : bat); Action<string, Action> button = (name, ok) => { Button(p, x, y, w, name, row++, ok, row == 1); y += 46; };
       button("Resume", () => Resume?.Invoke());
       if (t == null) {
         var s = Settings; y += 18; p.Text("WAY OF STEERING", x, y, 14, Ui.Dim, -1, true); y += 16; int id = Add(p, new Item { Row = row++, Adj = d => Pick((Mode)Math.Clamp((int)s.Mode + d, 0, 2)), Ok = () => Pick((Mode)(((int)s.Mode + 1)%3)) }, x, y, 0, 0); Seg(p, id, x, y, w/3, 34, Ui.Modes, (int)s.Mode, i => Pick((Mode)i));
@@ -31,9 +34,9 @@ namespace Wash {
         button(s.Mode == Mode.Free ? "Back to the pad" : "Back to the pad, new battery", () => ToPad?.Invoke());
       } else if (lesson != null) {
         button(state.Watching ? "Show it again" : "Start again", () => Again?.Invoke()); if (state.Watching) button("Fly it yourself", () => Begin(t.Id, false)); else button("Watch the teacher", () => Begin(t.Id, true)); button("List of lessons", () => OpenSchool(t.Id));
-      } else { button("Start again", () => Again?.Invoke()); button("List of courses", () => OpenRaces(t.Id)); }
+      } else { button("Start again", () => Again?.Invoke()); if (play != null) button("List of games", () => OpenGames(t.Id)); else button("List of courses", () => OpenRaces(t.Id)); }
       button("Settings", () => Sub(Page.Settings)); button("Controls", () => Sub(Page.Controls)); button("Main menu", () => Home?.Invoke()); Foot(p, keysHelp);
-      if (lesson != null) LessonSide(p, lesson, 468, 772); else if (race != null) RaceSide(p, race, 468, 772); else Compare(p, 468, 90, 772);
+      if (lesson != null) LessonSide(p, lesson, 468, 772); else if (race != null) RaceSide(p, race, 468, 772); else if (play != null) GameSide(p, play, 468, 772); else Compare(p, 468, 90, 772);
     }
     static readonly string[] wayPause = { "The cap sets how fast it turns. Let go: stops turning, stays tilted.", "The cap sets how far it tilts and how fast it flies. Let go: levels, brakes, stops.", "The camera goes where the cap goes. Let go: stops." };
 
@@ -48,6 +51,13 @@ namespace Wash {
       float q = y; const float x2 = 406; Head(p, "MEDAL TIMES", x + x2, q, w - x2); for (int i = 3; i >= 1; i--) { q += i == 3 ? 32 : 26; p.Medal(x + x2 + 6, q, 12, i); p.Text(Ui.Medals[i], x + x2 + 24, q, 16, Ui.Text); p.Text(Ui.Lap(r.Info.Goal(i, r.Mode)), x + w, q, 16, Ui.Text, 1); }
       var b = Mine(r.Id, r.Mode); q += 40; Head(p, "YOUR BEST IN " + Ui.ModeCaps[(int)r.Mode], x + x2, q, w - x2); p.Text("Time", x + x2, q + 32, 16, Ui.Text); p.Text(double.IsFinite(b.Time) ? Ui.Lap(b.Time) : "\u2013", x + w, q + 32, 16, Ui.Text, 1); p.Text("Lap", x + x2, q + 58, 16, Ui.Text); p.Text(double.IsFinite(b.Lap) ? Ui.Lap(b.Lap) : "\u2013", x + w, q + 58, 16, Ui.Text, 1);
     }
+    void GameSide(Pen p, Game g, float x, float w) {
+      var o = g.Info; float y = 98; p.Text(p.Fit(o.Name, 26, w, true), x, y, 26, Ui.Text, -1, true); y += 34; p.Text(Ui.Modes[(int)g.Mode] + (g.Of > 0 ? ", " + Math.Min(g.Done, g.Of) + " of " + g.Of + " done" : ""), x, y, 16, Ui.Accent, -1, true); y += 44;
+      p.Text(o.Points ? Worth(o, g.Score) : Ui.Lap(g.Time), x, y, 34, Ui.Text, -1, true); if (double.IsFinite(g.Left)) p.Text(Ui.Clock(Math.Ceiling(g.Left)) + " left", x + w, y + 2, 22, Ui.Text, 1); y += 46;
+      if (!string.IsNullOrEmpty(g.Goal)) { Head(p, "NOW", x, y, w); y = p.Para(g.Goal, x, y + 34, w, 18, 26, Ui.Text, 2, true) + 18; } Head(p, "ABOUT THIS GAME", x, y, w); y = p.Para(o.Text ?? "", x, y + 34, w, 17, 26, Ui.Text, 5) + 2; p.Text(Rule(o), x, y, 16, Ui.Dim); y += 26; if (!string.IsNullOrEmpty(o.Press)) { p.Text(p.Fit(Button3(o), 17, w, true), x, y, 17, Ui.Accent, -1, true); y += 26; }
+      y += 22; MedalTable(p, o, x, y, 366); GameBest(p, o, g.Mode, x + 406, y, w - 406);
+    }
+    void GameBest(Pen p, GameInfo o, Mode m, float x, float y, float w) { var b = Scored(o.Id, m); p.Text("YOUR BEST IN " + Ui.ModeCaps[(int)m], x, y, 14, Ui.Dim, -1, true); p.HLine(x, y + 13, w, Ui.Line); p.Text(o.Points ? "Points" : "Time", x, y + 30, 15, Ui.Text); p.Text(Worth(o, b.Time), x + w, y + 30, 15, Ui.Text, 1); p.Text("Medal", x, y + 53, 15, Ui.Text); p.Text(b.Medal > 0 ? Ui.Medals[Math.Min(3, b.Medal)] : "\u2013", x + w, y + 53, 15, Ui.Text, 1); }
     static int Gate(Wash.Race r) { int n = Math.Max(1, r.Of/Math.Max(1, r.Laps)); return r.Done >= r.Of ? n : r.Done%n + 1; } // gate to be flown next, counted within the lap
     // laps flown so far, the best one marked
     void Laps(Pen p, Wash.Race r, float x, float y, float w) {

@@ -13,7 +13,8 @@ namespace Wash.Lessons {
     public virtual void Begin(Practice l, Drone d) { Done = 0; }                       // also after a crash
     public abstract bool Fly(Practice l, Drone d, Fc f, V3 before, double dt);         // true: done
     public abstract void Teach(Tutor t, double[] c, double dt);
-    public static V3 On(double x, double y, double up) { return new V3(x, y, Meadow.Hill(x, y) + up); }
+    [ThreadStatic] public static Where Site; public readonly Where Where = Site;       // Site: the place of the lesson that is being put together right now, see School.Add
+    protected double Floor(double x, double y) { return Place.Height(Where, x, y); } protected V3 On(double x, double y, double up) { return new V3(x, y, Floor(x, y) + up); } // roofs and decks do not count as ground, the water of the canal does
     public static double Off(double a, double b) { return Math.Abs(Math.IEEERemainder(a - b, 2*Math.PI)); }
     public static double Nose(Drone d) { V3 x = d.At.X, z = d.At.Z; return Math.Abs(x.Z) < 0.95 ? Math.Atan2(x.Y, x.X) : Math.Atan2(-z.Y*x.Z, -z.X*x.Z); }
   }
@@ -25,9 +26,9 @@ namespace Wash.Lessons {
 
   // ---------- a lesson made of exercises ----------
   class Practice : Lesson {
-    public readonly List<Exercise> Do = new List<Exercise>(); public readonly List<Measure> Rated = new List<Measure>(); public Exercise Now; public int Crashes, Helped;
-    double said; string word, wordHint; V3 last; bool fallen, far; public const double Limit = 300;
-    public Practice(string id, string title, Mode mode, double x, double y, double z, double yaw = 0) { Id = id; Title = title; Mode = mode; Course = new Course { Id = "lesson-" + id, Name = title }; Air = z > 0; Start = new V3(x, y, z); Yaw = yaw; }
+    public bool Counted; /* starts with 3 2 1 by itself instead of waiting for the hand */ public readonly List<Exercise> Do = new List<Exercise>(); public readonly List<Measure> Rated = new List<Measure>(); public Exercise Now; public int Crashes, Helped;
+    double said, bump; string word, wordHint; V3 last; bool fallen, far; public const double Limit = 300;
+    public Practice(string id, string title, Mode mode, double x, double y, double z, double yaw = 0) { Id = id; Title = title; Mode = mode; Course = new Course { Id = "lesson-" + id, Name = title, Where = Exercise.Site }; Air = z > 0; Start = new V3(x, y, z); Yaw = yaw; }
     public Practice Add(params Exercise[] all) { foreach (var e in all) { if (e.Home.Len2 == 0) { e.Home = Do.Count == 0 ? new V3(Start.X, Start.Y, Math.Max(2, Start.Z)) : Do[Do.Count-1].Home; e.HomeYaw = Do.Count == 0 ? Yaw : Do[Do.Count-1].HomeYaw; } e.Placed(); Do.Add(e); } Parts = Do.Count; return this; }
     public Practice Rate(string id, double three, double two, string isText, string need) { Rated.Add(new Measure { Id = id, Three = three, Two = two, Is = isText, Need = need }); return this; }
     public Practice Ready() { Now = Do[0]; Now.Begin(this, null); Light(); Tell(); return this; }
@@ -45,12 +46,13 @@ namespace Wash.Lessons {
 
     public override void Step(Drone d, Fc f, V3 before, double dt) {
       if (Stage == Stage.Ready) { // in the air the drone waits where it is until the hand moves
-        if (Air) { d.At = new Pose(new V3(Start.X, Start.Y, Meadow.Hill(Start.X, Start.Y) + Start.Z), Quat.Axis(V3.UZ, Yaw)); d.V = d.Om = V3.Zero; double most = 0; for (int i = 1; i < 6; i++) most = Math.Max(most, Math.Abs(f.Cap[i])); if (most < 0.08) return; } else if (f.Landed) return;
+        if (Air) { d.At = new Pose(new V3(Start.X, Start.Y, Course.H(Start.X, Start.Y) + Start.Z), Quat.Axis(V3.UZ, Yaw)); d.V = d.Om = V3.Zero; double most = 0; for (int i = 1; i < 6; i++) most = Math.Max(most, Math.Abs(f.Cap[i])); if (most < 0.08 && !Counted) return; } else if (f.Landed) return;
         double slow = Mode == Mode.Acro ? Math.Clamp(400/f.MaxRate, 1, 2) : 1; foreach (var m in Rated) if (m.Id == "lost" || m.Id == "drop") { m.Three = Math.Round(m.Three*slow); m.Two = Math.Round(m.Two*slow); } // who has set slow turning needs more height for the same trick
-        Stage = Stage.Fly; last = d.At.P; Now.Begin(this, d); Light(); Tell(); return;
+        Stage = Counted ? Stage.Count : Stage.Fly; if (Counted) { Count = 3; News.Enqueue("count"); } last = d.At.P; Now.Begin(this, d); Light(); Tell(); return;
       }
+      if (Stage == Stage.Count && Counted && Time == 0) { if (Air) { d.At = new Pose(new V3(Start.X, Start.Y, Course.H(Start.X, Start.Y) + Start.Z), Quat.Axis(V3.UZ, Yaw)); d.V = d.Om = V3.Zero; } int c = (int)Math.Ceiling(Count); Count -= dt; if ((int)Math.Ceiling(Count) != c && Count > 0) News.Enqueue("count"); if (Count <= 0) { Stage = Stage.Fly; News.Enqueue("go"); } last = d.At.P; Tell(); return; }
       if (Stage == Stage.Count) { int c = (int)Math.Ceiling(Count); Count -= dt; if ((int)Math.Ceiling(Count) != c && Count > 0) News.Enqueue("count"); if (Count <= 0) { Stage = Stage.Fly; News.Enqueue("go"); } Now.Fly(this, d, f, before, dt); last = d.At.P; Tell(); return; }
-      if (Stage != Stage.Fly) return; Time += dt; said -= dt;
+      if (Stage != Stage.Fly) return; Time += dt; said -= dt; if (d.Touching && !f.Landed) { if (Time > bump) Tally("touch"); bump = Time + 0.6; } // scraping along something is one touch, not many
       if ((before - last).Len > 0.3 || fallen && !f.Crashed && !f.Off) { if (!fallen) Helped++; fallen = false; said = 0; Now.Begin(this, d); Light(); if (Stage != Stage.Fly) { last = d.At.P; Tell(); return; } } last = d.At.P;
       if (Time > Limit) { Fail("Five minutes are over. Take it in smaller steps, or watch the teacher first."); return; } if (f.Crashed || f.Off) return;
       double dx = d.At.P.X - Now.Home.X, dy = d.At.P.Y - Now.Home.Y; far = dx*dx + dy*dy > Now.Range*Now.Range; bool done = Now.Fly(this, d, f, before, dt);
@@ -91,10 +93,12 @@ namespace Wash.Lessons {
     public Way(Course c, int first, int n) { real = true; this.first = first; gates = c.Gates.GetRange(first, n); Word = "gate"; }
     public Way(double radius, params (double X, double Y, double Up, double Deg)[] p) { gates = new List<Gate>(); foreach (var q in p) { gates.Add(new Gate { At = new Pose(On(q.X, q.Y, q.Up), Quat.Axis(V3.UZ, q.Deg*Math.PI/180)), W = 2*radius, H = 2*radius, Round = true, Look = Look.Open }); Lights.Add(new Mark { Kind = MarkKind.Ring, At = gates[gates.Count-1].At, Size = radius }); } }
     public Way Slope(double deg) { for (int k = 0; k < gates.Count; k++) { gates[k].At.R = gates[k].At.R*Quat.Axis(V3.UY, deg*Math.PI/180); Lights[k].At = gates[k].At; } return this; }
-        public override void Begin(Practice l, Drone d) { if (d == null || l.Now != this || i >= gates.Count) i = 0; Show(l); }
+    public Way Open(double w, double h, string word = "opening") { foreach (var g in gates) { g.Round = false; g.W = w; g.H = h; } Word = word; return this; }            // the light only shows the way: anywhere through the real opening counts
+    double lo = double.NegativeInfinity, hi = double.PositiveInfinity; public Way Between(double lo, double hi) { this.lo = lo; this.hi = hi; return this; }                 // heights above the ground to stay in; the seconds outside are counted
+    public override void Begin(Practice l, Drone d) { if (d == null || l.Now != this || i >= gates.Count) i = 0; Show(l); }
     void Show(Practice l) { Done = i/(double)gates.Count; for (int k = 0; k < Lights.Count; k++) Lights[k].Next = k == i; if (real) { l.Target = first + i; l.Then = i + 1 < gates.Count ? first + i + 1 : -1; } else l.Target = l.Then = -1; }
     public override bool Fly(Practice l, Drone d, Fc f, V3 before, double dt) {
-      var g = gates[i]; int s = g.Pass(before, d.At.P); wait -= dt; if (d.Dirty > 0.3) l.Tally("dirty", dt); if (s == 1) { l.News.Enqueue("gate"); i++; Home = g.At*new V3(1.8, 0, 0); Home.Z = Math.Max(1.2, Home.Z - Meadow.Hill(Home.X, Home.Y)); HomeYaw = Math.Atan2(g.At.X.Y, g.At.X.X); if (i == gates.Count) { l.Target = l.Then = -1; Done = 1; return true; } if (Lights.Count > 0) { l.Marks.Remove(Lights[i-1]); } Show(l); return false; }
+      var g = gates[i]; int s = g.Pass(before, d.At.P); wait -= dt; if (d.Dirty > 0.3) l.Tally("dirty", dt); if (d.Ground < lo || d.Ground > hi) { l.Tally("band", dt); if (!l.Noted) l.Note(d.Ground > hi ? "Too high, stay below " + hi.ToString("0.#", CultureInfo.InvariantCulture) + " metres" : "Too low", d.Ground > hi ? "Push the cap down a little" : "Lift the cap a little", 0.3); } if (s == 1) { l.News.Enqueue("gate"); i++; Home = g.At*new V3(1.8, 0, 0); Home.Z = Math.Max(1.2, Home.Z - Floor(Home.X, Home.Y)); HomeYaw = Math.Atan2(g.At.X.Y, g.At.X.X); if (i == gates.Count) { l.Target = l.Then = -1; Done = 1; return true; } if (Lights.Count > 0) { l.Marks.Remove(Lights[i-1]); } Show(l); return false; }
       V3 a = g.At.Inv*before, b = g.At.Inv*d.At.P; if (a.X < 0 && b.X >= 0 && wait <= 0 && b.Y*b.Y + b.Z*b.Z < 144) { wait = 2; l.Tally("miss"); l.Note("Missed the " + Word + ", go around", "Back in front of it and through again"); } return false;
     }
     // the teacher follows a smooth curve from ring to ring
@@ -104,16 +108,18 @@ namespace Wash.Lessons {
     V3 Ahead(double metres, out V3 dir) { int k = seg; double u = s0; V3 p, tan; while (true) { p = Curve(Node(k-1), Node(k), u, out tan); double l = Math.Max(1, tan.Len); if (metres <= 0) break; double du = 0.04; metres -= l*du; u += du; if (u >= 1) { if (k >= gates.Count) break; u -= 1; k++; } } dir = tan.Unit; return p; }
     public override void Teach(Tutor t, double[] c, double dt) {
       V3 p = t.D.At.P; if (t.Phase == 0) { var g = gates[i]; V3 q0 = g.At.Inv*p; if (again) { V3 to = g.At*new V3(-8, 0, q0.X > -5 ? 3.8 : 0); if (q0.X < -5 && (to - p).Len < 1.2 && t.D.V.Len < 2.5) again = false; else { V3 e = to - p; t.Go(c, to, q0.X < -5 && e.Len < 4 ? Math.Atan2(g.At.X.Y, g.At.X.X) : Math.Atan2(e.Y, e.X), 5); return; } } // missed: back in front of it, above it where something stands
-        V3 w = g.At.P - p; from = new Pose(p, t.D.V.Len > 2 ? Flat(t.D.V) : Flat(w)); base0 = seg = i; s0 = 0; t.Next(); } if (i > seg) { seg = i; s0 = 0; } V3 tan, q; for (int n = 0; n < 4; n++) { q = Curve(Node(seg-1), Node(seg), s0, out tan); double e = (p - q).Dot(tan)/Math.Max(1, tan.Len2); if (e <= 0) break; s0 = Math.Min(1, s0 + e*0.7); if (s0 >= 1 && seg < gates.Count) { if (i > seg || (gates[seg].At.Inv*p).X > 0) { seg++; s0 = 0; } else break; } }
+        V3 w = g.At.P - p; from = new Pose(p, t.D.V.X*t.D.V.X + t.D.V.Y*t.D.V.Y > 4 ? Flat(t.D.V) : Flat(w)); base0 = seg = i; s0 = 0; t.Next(); } if (i > seg) { seg = i; s0 = 0; } V3 tan, q; for (int n = 0; n < 4; n++) { q = Curve(Node(seg-1), Node(seg), s0, out tan); double e = (p - q).Dot(tan)/Math.Max(1, tan.Len2); if (e <= 0) break; s0 = Math.Min(1, s0 + e*0.7); if (s0 >= 1 && seg < gates.Count) { if (i > seg || (gates[seg].At.Inv*p).X > 0) { seg++; s0 = 0; } else break; } }
       if (seg > i + 1 || seg == i + 1 && (gates[i].At.Inv*p).X > 1.5) { t.Phase = 0; again = true; return; } q = Ahead(0, out tan); double v = Math.Max(3, t.D.V.Len); V3 d1, d2; Ahead(v*0.10, out d1); Ahead(v*0.42, out d2); double turn = Math.IEEERemainder(Math.Atan2(d2.Y, d2.X) - Math.Atan2(d1.Y, d1.X), 2*Math.PI)/0.32, slow = Pace/(1 + 0.10*Math.Abs(turn)); if (t.D.V.Len < slow - 2) slow = t.D.V.Len + 2; V3 off = q - p; off = off - tan*off.Dot(tan); V3 wish = d1*slow + off*1.8, ff = (d2 - d1)*(slow/0.32); V3 nose; Ahead(v*0.30, out nose); t.Vel(c, wish, Math.Atan2(nose.Y, nose.X), ff, turn);
     }
   }
   // land on a spot
   class Land : Exercise {
-    readonly V3 spot; readonly double r; double fall; bool told; public Land(double x, double y, double r) { spot = On(x, y, 0); this.r = r; Lights.Add(new Mark { Kind = MarkKind.Spot, At = new Pose(spot, Quat.Identity), Size = r }); }
+    readonly V3 spot; readonly double r; double fall; bool told; public Land(double x, double y, double r, double roof = double.NaN) { spot = On(x, y, 0); if (!double.IsNaN(roof)) spot.Z = roof; this.r = r; // roof: height of the roof it lies on 
+      Lights.Add(new Mark { Kind = MarkKind.Spot, At = new Pose(spot, Quat.Identity), Size = r }); }
+    double Over(Drone d) { return d.Ground - (spot.Z - Floor(spot.X, spot.Y)); } // height above the spot
     double Far(V3 p) { return Math.Sqrt((p.X - spot.X)*(p.X - spot.X) + (p.Y - spot.Y)*(p.Y - spot.Y)); }
     public override void Begin(Practice l, Drone d) { Done = fall = 0; told = false; Lights[0].Next = true; }
-    public override bool Fly(Practice l, Drone d, Fc f, V3 before, double dt) { if (!d.Touching && d.Ground < 0.5) fall = fall*(1 - dt*20) + Math.Max(0, -d.V.Z)*dt*20; if (!f.Landed) { told = false; return false; } double m = Far(d.At.P); if (m > r) { if (!told) l.Note("Down, but not on the spot. Lift off again", "Lift the cap, fly over the spot", 4); told = true; return false; } l.Worst("spot", m); l.Worst("fall", fall); return true; }
-    public override void Teach(Tutor t, double[] c, double dt) { double m = Far(t.D.At.P), h = t.D.Ground; V3 over = new V3(spot.X, spot.Y, 0); if (t.Phase == 0) { t.Go(c, over + V3.UZ*(spot.Z + 1.6), t.Yaw0, 6); if (m < 0.35 && t.D.V.Len < 0.6 && h < 2.4) t.Next(); return; } t.Go(c, over + V3.UZ*t.D.At.P.Z, t.Yaw0, 1); double keep = c[2]; V3 v = new V3((spot.X - t.D.At.P.X)*1.2, (spot.Y - t.D.At.P.Y)*1.2, -0.7); t.Vel(c, v, t.Yaw0, V3.Zero, 0); if (h < 0.09) { c[2] = -0.6; c[3] = c[4] = c[5] = c[1] = 0; } }
+    public override bool Fly(Practice l, Drone d, Fc f, V3 before, double dt) { if (!d.Touching && Over(d) < 0.5) fall = fall*(1 - dt*20) + Math.Max(0, -d.V.Z)*dt*20; if (!f.Landed) { told = false; return false; } double m = Far(d.At.P); if (m > r || Math.Abs(Over(d)) > 0.5) { if (!told) l.Note("Down, but not on the spot. Lift off again", "Lift the cap, fly over the spot", 4); told = true; return false; } l.Worst("spot", m); l.Worst("fall", fall); return true; }
+    public override void Teach(Tutor t, double[] c, double dt) { double m = Far(t.D.At.P), h = Over(t.D); V3 over = new V3(spot.X, spot.Y, 0); if (t.Phase == 0) { t.Go(c, over + V3.UZ*(spot.Z + 1.6), t.Yaw0, 6); if (m < 0.5 && t.D.V.Len < 0.6 && h < 2.4) t.Next(); return; } t.Go(c, over + V3.UZ*t.D.At.P.Z, t.Yaw0, 1); double keep = c[2]; V3 v = new V3((spot.X - t.D.At.P.X)*1.2, (spot.Y - t.D.At.P.Y)*1.2, -0.7); t.Vel(c, v, t.Yaw0, V3.Zero, 0); if (h < 0.09) { c[2] = -0.6; c[3] = c[4] = c[5] = c[1] = 0; } }
   }
 }

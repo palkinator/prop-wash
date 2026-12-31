@@ -34,18 +34,18 @@ namespace Wash {
   }
 
   public sealed class Synth {
-    public const int Block = 64; public static readonly string[] Names = { "hit", "strike", "leaves", "gate", "arm", "land", "crash", "warn", "click", "count", "go", "lap", "miss", "step", "done", "fail" };
+    public const int Block = 64; public static readonly string[] Names = { "hit", "strike", "leaves", "gate", "arm", "land", "crash", "warn", "click", "count", "go", "lap", "miss", "step", "done", "fail", "pop", "trick", "photo", "drop", "bonus", "tick", "splash" };
     public readonly int Rate; readonly double T; readonly Dictionary<string, float[]> bank = new Dictionary<string, float[]>();
     public Synth(int rate) { Rate = rate; T = Block/(double)rate; var x = new float[Names.Length][]; System.Threading.Tasks.Parallel.For(0, x.Length, i => x[i] = Make(Names[i], rate)); for (int i = 0; i < x.Length; i++) bank[Names[i]] = x[i]; for (int i = 0; i < 4; i++) turn[i] = i*0.31*N; }
 
     // ---------- from the game's thread: plain numbers, read by the sound thread at the start of a block ----------
-    readonly double[] rpm = new double[4], prop = { 1, 1, 1, 1 }, push = new double[4]; double air, dirty, dist, ground = 9, loud, frame = 1/60.0; bool leaves, off, outside; volatile bool rest = true; volatile int stamp; readonly ConcurrentQueue<(string, double)> calls = new ConcurrentQueue<(string, double)>();
+    readonly double[] rpm = new double[4], prop = { 1, 1, 1, 1 }, push = new double[4]; double air, dirty, dist, ground = 9, road, loud, frame = 1/60.0; bool leaves, off, outside; volatile bool rest = true; volatile int stamp; readonly ConcurrentQueue<(string, double)> calls = new ConcurrentQueue<(string, double)>();
     static double Ok(double v, double lo, double hi) { return v >= lo ? Math.Min(v, hi) : lo; } // also turns NaN into lo
     public void Loud(double gain) { loud = Ok(gain, 0, 1); }
     public void Set(SoundState s, double dt) {
       rest = !(dt > 0); if (rest) return; frame += (Math.Min(dt, 0.05) - frame)*0.1;
       for (int i = 0; i < 4; i++) { rpm[i] = Ok(s.Rpm[i], 0, 4600); prop[i] = Ok(s.Prop[i], 0, 1); push[i] = Ok(Math.Abs(s.Push[i]), 0, 60); }
-      air = Ok(s.Air, 0, 80); dirty = Ok(s.Dirty, 0, 1); dist = Ok(s.Distance, 0, 5000); ground = Ok(s.Ground, 0, 100); leaves = s.Leaves; off = s.Off; outside = s.Outside; stamp++;
+      air = Ok(s.Air, 0, 80); dirty = Ok(s.Dirty, 0, 1); dist = Ok(s.Distance, 0, 5000); ground = Ok(s.Ground, 0, 100); road = Ok(s.Road, 0, 1); leaves = s.Leaves; off = s.Off; outside = s.Outside; stamp++;
     }
     public void Play(string name, double strength) { strength = Ok(strength, 0, 1); if (strength > 0 && bank.ContainsKey(name) && calls.Count < 16) calls.Enqueue((name, strength)); }
 
@@ -75,7 +75,7 @@ namespace Wash {
     readonly double[] turn = new double[4], r1 = new double[4], r2 = new double[4], load = new double[4], inc = new double[4], drift = new double[4], flick = new double[4], beat = new double[4], whole = { 1, 1, 1, 1 };
     static readonly double[] odd = { -0.009, 0.0035, 0.008, -0.003 }; readonly double[,] g = new double[4, Kinds]; readonly double[] want = new double[Kinds];
     readonly double[] toneL = new double[Block], toneR = new double[Block], hissL = new double[Block], hissR = new double[Block], rat = new double[Block], uiB = new double[Block], bodyL = new double[Block], bodyR = new double[Block];
-    double idle = 9, fade, d1, d2, near = 1, width = 1, wash, wind, gust, burble, low, rustle; bool was; int seen; double gWash, gWind, gRust, gShelf, gNear, gFade;
+    double idle = 9, fade, d1, d2, near = 1, width = 1, wash, wind, gust, burble, low, rustle, hum; bool was; int seen; double gWash, gWind, gRust, gShelf, gNear, gFade;
     double tL, tR, n1, n2, n3, w1, w2, w3, b1, b2, b3, k1, k2, q1, q2, laL, laR, lbL, lbR, hpL, hpR, shL, shR; // filter memories
     struct Voice { public float[] X; public double At, Step, L, R; public bool Ui; } readonly Voice[] voices = new Voice[12];
 
@@ -117,7 +117,7 @@ namespace Wash {
 
       // noises, and the tones once more dulled (kt), because high tones tire the ear and noise doesn't: propeller hiss (rises with the speed), wind, burble of the own wash, rattle of a broken propeller, leaves
       double hz = 1500 + 1.1*hissHz/strong, ka = Pole(hz), kb = Pole(420), aH = 3.4*Math.Sqrt(3000/hz);
-      double hw = 110 + 15*wind, kw = Pole(hw), aW = Math.Sqrt(Rate/hw)*0.9, v0 = gWind, v1 = 0.10*Math.Pow(Math.Min(wind, 60)/27, 1.1)*Math.Max(0.25, 1 + 0.28*gust)*(0.08 + 0.92*width);
+      hum += (road - hum)*Near(0.12, T); double hw = 110 + 15*wind + 160*hum, kw = Pole(hw), aW = Math.Sqrt(Rate/hw)*0.9, v0 = gWind, v1 = 0.10*Math.Pow(Math.Min(wind, 60)/27, 1.1)*Math.Max(0.25, 1 + 0.28*gust)*(0.08 + 0.92*width) + 0.11*hum; // cars and the train: a low rushing
       double kbL = Pole(460), kbH = Pole(110), u0 = gWash, u1 = 0.25*wash*Math.Max(0, 0.55 + 0.55*burble + 0.35*low)*Math.Min(1, r2[0]/500);
       if (leaves && White() > 1 - 150*T) rustle = 0.4 + 0.6*Math.Abs(White()); rustle *= 1 - Near(0.018, T); double l0 = gRust, l1 = 0.22*rustle, kq = Pole(900), kr = Pole(3800), kk = Pole(2400), kl = Pole(500);
       double f0 = gFade, f1 = fade, n0 = gNear, near1 = near, sh0 = gShelf, sh1 = 0.75*Math.Exp(-ground/0.35), ks = Pole(260), kt = Pole(2600);
@@ -180,6 +180,13 @@ namespace Wash {
         case "step": x = New(0.30, rate); Beep(x, rate, 0, 0.09, 784, 0.8, 0.05); Beep(x, rate, 0.09, 0.18, 1047, 0.8, 0.06); return End(x, rate, 0.10);
         case "done": x = New(0.85, rate); Beep(x, rate, 0, 0.13, 523, 0.8, 0.07); Beep(x, rate, 0.13, 0.13, 659, 0.8, 0.07); Beep(x, rate, 0.26, 0.13, 784, 0.8, 0.07); Beep(x, rate, 0.39, 0.42, 1047, 0.9, 0.16); return End(x, rate, 0.13);
         case "fail": x = New(0.70, rate); Beep(x, rate, 0, 0.18, 392, 0.9, 0.09); Beep(x, rate, 0.19, 0.18, 330, 0.9, 0.09); Beep(x, rate, 0.38, 0.28, 262, 0.9, 0.12); return End(x, rate, 0.13);
+        case "pop": x = New(0.22, rate); Noise(x, rate, 0, 0.012, 300, 5200, 1, 51); Tone(x, rate, 0, 190, 0.018, 0.9); return End(x, rate, 0.42);
+        case "trick": x = New(0.34, rate); Beep(x, rate, 0, 0.08, 784, 0.8, 0.05); Beep(x, rate, 0.07, 0.08, 1047, 0.8, 0.05); Beep(x, rate, 0.14, 0.16, 1319, 0.8, 0.06); return End(x, rate, 0.11);
+        case "photo": x = New(0.20, rate); Noise(x, rate, 0, 0.006, 900, 6000, 1, 52); Tone(x, rate, 0, 1500, 0.004, 0.5); Noise(x, rate, 0.075, 0.009, 700, 5000, 0.8, 53); Tone(x, rate, 0.075, 900, 0.006, 0.5); return End(x, rate, 0.26); // the two clacks of a shutter
+        case "drop": x = New(0.22, rate); Beep(x, rate, 0, 0.07, 880, 0.8, 0.05); Beep(x, rate, 0.06, 0.12, 587, 0.8, 0.06); return End(x, rate, 0.12);
+        case "bonus": x = New(0.24, rate); Beep(x, rate, 0, 0.07, 988, 0.7, 0.04); Beep(x, rate, 0.06, 0.14, 1319, 0.7, 0.05); return End(x, rate, 0.08);
+        case "tick": x = New(0.08, rate); Tone(x, rate, 0, 1760, 0.010, 1); return End(x, rate, 0.12);
+        case "splash": x = New(1.1, rate); Noise(x, rate, 0, 0.05, 250, 3500, 1, 54); Noise(x, rate, 0.08, 0.16, 400, 2600, 0.6, 55); Tone(x, rate, 0, 70, 0.06, 0.8); return End(x, rate, 0.60);
         case "warn": x = New(0.46, rate); Beep(x, rate, 0, 0.13, 1175, 1, 0.10); Beep(x, rate, 0.19, 0.17, 1175, 1, 0.10); return End(x, rate, 0.17); // between the tones of a hovering drone, so it is heard without being loud
       }
       return New(0.05, rate);

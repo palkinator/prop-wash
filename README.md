@@ -1,18 +1,20 @@
 # Prop Wash
 
-A realistic FPV drone, steered with a 3Dconnexion SpaceMouse. One drone, one meadow, a flight school with 19 lessons and 9 race courses.
+A realistic FPV drone, steered with a 3Dconnexion SpaceMouse or an Xbox controller. A meadow and a city, a flight school with 27 lessons, 16 race courses, 8 games and six drones to choose from.
 
 - **Acro**: the cap sets how fast the drone turns, like a real FPV transmitter
 - **Angle**, for training: slide the cap forward for speed, tilt it to tilt the drone; let go and it levels, brakes and holds its height
 - **Free**: a camera without physics that moves and turns with the cap in all six axes
 
-In the flight school a teacher can fly every lesson first and shows how the cap moves. The opponents in the races are recorded flights of the automatic pilot in the same physics.
+The Xbox controller has the layout of an FPV transmitter in mode 2: throttle and yaw on the left stick, pitch and roll on the right one. The throttle stick springs back to the centre, so the centre is hover. Lessons, hints and the picture at the bottom of the display follow the device that was used last.
 
-Hover throttle, top speed, battery life and the wobble in the drone's own wash all follow from a physical model of the motors, propellers, battery and air, see [docs/PHYSICS.md](docs/PHYSICS.md). Trees, grass, sounds and everything else are computed when the game starts; only the sky was painted beforehand (`PropWash.exe -- --paint file.bin`). There are no downloaded assets.
+In the flight school a teacher can fly every lesson first and shows how the cap moves. The opponents in the races are recorded flights of the automatic pilot in the same physics. The games are about bursting balloons, finding gaps, tricks, filming a car, parcels, inspecting buildings and landing on a moving truck. The six drones differ in their looks only, so times and medals count for all of them.
+
+Hover throttle, top speed, battery life and the wobble in the drone's own wash all follow from a physical model of the motors, propellers, battery and air, see [docs/PHYSICS.md](docs/PHYSICS.md). Houses, vehicles, trees, grass, sounds and everything else are computed when the game starts; only the sky was painted beforehand (`PropWash.exe -- --paint file.bin`). There are no downloaded assets.
 
 Keys and buttons: [NAVOD.md](NAVOD.md) (Slovak), or Controls in the game.
 
 ## Build
 Windows, .NET SDK 10 and Godot 4.8 (.NET version). Put the Godot export templates into `tools/templates`, then run `Build.ps1`. The game appears in `dist\Prop Wash`.
 
-Tests: `dotnet run -c Release --project tests/fly`, the same with `tests/school` and `tests/race`. The program tests itself with `PropWash.exe -- --uitest folder part`, parts: fly, crash, menu, school0 to school2, race0 to race2. After a change of the flight controller or a course, record the opponents again: `dotnet run -c Release --project tests/race -- --record game/rivals.bin`. The physics (`sim/`) is plain C# and needs no Godot.
+Tests: `dotnet run -c Release --project tests/fly`, the same with `tests/city`, `tests/school`, `tests/race`, `tests/hunt` and `tests/work`; most take the name of a part, so the parts can run side by side. The program tests itself with `PropWash.exe -- --uitest folder part`, parts: fly, crash, menu, pad, city, school0 to school4, race0 to race4, game0 to game7. `PropWash.exe -- --pad 60` shows which sticks and buttons of a controller arrive. After a change of the flight controller, a course or something solid near one, check and if necessary record the opponents again: `dotnet run -c Release --project tests/race -- rivals`, then `-- --record game/rivals.bin [courses]`. The physics (`sim/`) is plain C# and needs no Godot.

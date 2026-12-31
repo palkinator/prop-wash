@@ -1,4 +1,4 @@
-// What a course puts on the meadow: gates, hoops, flags, poles. Built from M.Course on another thread whenever another course is set up (Meadow.Load); every solid beam of the list is drawn at its place, so that picture and collision agree.
+// What a course puts into the place: gates, hoops, flags, poles. Built from M.Course on another thread whenever another course is set up (Place.Load); every solid beam of the list is drawn at its place, so that picture and collision agree.
 namespace Wash {
   using System; using System.Collections.Generic; using System.Threading.Tasks; using Godot;
 
@@ -21,12 +21,12 @@ namespace Wash {
       // neighbours share a mesh: few calls, and what is out of the picture is left out
       var cells = new Dictionary<(int, int), List<(V3 At, Action<Shapes3> Draw)>>(); foreach (var it in items) { var k = ((int)Math.Floor(it.At.X/60 + 0.5), (int)Math.Floor(it.At.Y/60 + 0.5)); if (!cells.TryGetValue(k, out var l)) cells[k] = l = new List<(V3, Action<Shapes3>)>(); l.Add(it); }
       var all = new List<List<(V3 At, Action<Shapes3> Draw)>>(cells.Values); var made = new List<Geo.Part>[all.Count]; bool built = beams.FindAll(b => (b.On == Stuff.Wood || b.On == Stuff.Straw) && !b.Round).Count > 3;
-      Parallel.For(0, all.Count, new ParallelOptions { MaxDegreeOfParallelism = threads }, i => { var s = new Shapes3(); var from = new List<int>(); foreach (var it in all[i]) { from.Add(s.G.Count); it.Draw(s); } from.Add(s.G.Count); if (built) Shelter(s.G, beams.FindAll(b => (b.At.P - all[i][0].At).Len < 90)); for (int k = 0; k + 1 < from.Count; k++) Dapple(s.G, from[k], from[k + 1], all[i][k].At); made[i] = s.G.Parts(); });
+      Parallel.For(0, all.Count, new ParallelOptions { MaxDegreeOfParallelism = threads }, i => { var s = new Shapes3(); var from = new List<int>(); foreach (var it in all[i]) { from.Add(s.G.Count); it.Draw(s); } from.Add(s.G.Count); if (town) Shade(s.G); else if (built) Shelter(s.G, beams.FindAll(b => (b.At.P - all[i][0].At).Len < 90)); for (int k = 0; k + 1 < from.Count; k++) Dapple(s.G, from[k], from[k + 1], all[i][k].At); made[i] = s.G.Parts(); });
       art.Parts.AddRange(made); return art;
     }
     // shade of trees and buildings on things further away than the shadow map reaches, and less sky in the wood
     void Dapple(Geo g, int from, int to, V3 at) {
-      if (shadeKeep == null) return; double ground = Meadow.Hill(at.X, at.Y), r = Math.Sqrt(at.X*at.X + at.Y*at.Y), a = Math.Atan2(at.Y, at.X), rim = 118 + 20*Math.Sin(a*2 + 0.7) + 12*Math.Sin(a*5 + 2); float sky = (float)(1 - 0.38*Grain.St(rim - 4, rim + 24, r)); const int m = ShadeN;
+      if (shadeKeep == null) return; /* the city has its own light, see Shade */ double ground = M.Ground(at.X, at.Y), r = Math.Sqrt(at.X*at.X + at.Y*at.Y), a = Math.Atan2(at.Y, at.X), rim = 118 + 20*Math.Sin(a*2 + 0.7) + 12*Math.Sin(a*5 + 2); float sky = (float)(1 - 0.38*Grain.St(rim - 4, rim + 24, r)); const int m = ShadeN;
       var v = g.V; for (int i = from; i < to; i++) { int o = i*Geo.Stride; double k = Math.Max(0, v[o + 2] - ground)/SunDir.Z, x = (v[o] - SunDir.X*k)*m/FieldM + m/2 - 0.5, y = -(v[o + 1] - SunDir.Y*k)*m/FieldM + m/2 - 0.5; int ix = (int)x, iy = (int)y; if (ix < 0 || iy < 0 || ix > m - 2 || iy > m - 2) continue; float fx = (float)(x - ix), fy = (float)(y - iy); int e = iy*m + ix;
         float sun = ((shadeKeep[e]*(1 - fx) + shadeKeep[e + 1]*fx)*(1 - fy) + (shadeKeep[e + m]*(1 - fx) + shadeKeep[e + m + 1]*fx)*fy)/255f; v[o + 13] *= sky; v[o + 14] *= sun; }
     }
@@ -34,7 +34,7 @@ namespace Wash {
     // ---------- pieces ----------
     static int Longest(V3 h) { return h.X > h.Y && h.X > h.Z ? 0 : h.Y > h.Z ? 1 : 2; }
     static V3 Axis3(int i) { V3 v = V3.Zero; v[i] = 1; return v; }
-    static void Piece(Shapes3 s, Beam b) {
+    void Piece(Shapes3 s, Beam b) {
       V3 h = b.Half; int a = Longest(h), u = (a + 1)%3, v = (a + 2)%3; double l = h[a];
       switch (b.On) {
         case Stuff.Fabric:
@@ -67,15 +67,15 @@ namespace Wash {
     }
     static V3 Corner(V3 p, double hx, double hy, double r) { V3 c = new V3(Math.Clamp(p.X, -(hx - r), hx - r), Math.Clamp(p.Y, -(hy - r), hy - r), 0); return (p - c).Unit; }
     // metal pole; where it goes into the ground it has a plate with two pegs, at the top end a collar
-    static void PoleOf(Shapes3 s, Beam b) {
-      V3 d = b.At.Z*b.Half.Z; if (d.Z < 0) d = -d; V3 lo = b.At.P - d, hi = b.At.P + d, n = d.Unit; double r = b.Half.X, ground = Meadow.Hill(lo.X, lo.Y); bool stands = lo.Z < ground + 0.02 && n.Z > 0.3; bool pale = b.Ink.X > 0.8; s.Ink(b.Ink, pale ? Mat.Paint : Mat.Metal); s.Rod(lo, hi, r, r > 0.03 ? 14 : 10); s.Ink(Dark, Mat.Rubber);
+    void PoleOf(Shapes3 s, Beam b) {
+      V3 d = b.At.Z*b.Half.Z; if (d.Z < 0) d = -d; V3 lo = b.At.P - d, hi = b.At.P + d, n = d.Unit; double r = b.Half.X, ground = M.Ground(lo.X, lo.Y); bool stands = lo.Z < ground + 0.02 && n.Z > 0.3; bool pale = b.Ink.X > 0.8; s.Ink(b.Ink, pale ? Mat.Paint : Mat.Metal); s.Rod(lo, hi, r, r > 0.03 ? 14 : 10); s.Ink(Dark, Mat.Rubber);
       if (!stands || b.Half.Z*2 < 0.2) return; V3 f = lo + n*((ground - lo.Z)/n.Z); double yaw = Math.Atan2(n.Y, n.X); s.In(new Pose(f, Quat.Axis(V3.UZ, n.Z > 0.999 ? b.At.P.X + b.At.P.Y : yaw)), () => { s.Ink(Steel*0.8, Mat.Metal); s.Box(new V3(0, 0, 0.004), new V3(r + 0.065, r + 0.035, 0.006), 0.001); for (int k = -1; k <= 1; k += 2) s.Bolt(new V3(k*(r + 0.045), 0, 0.010), V3.UZ, 0.009); }); s.Ink(Dark, Mat.Rubber); s.In(new Pose(f, Quat.LookZ(n, n.Perp)), () => s.Drum(r + 0.008, 0.012, 0.055, 0.004, 12)); s.In(new Pose(hi, Quat.LookZ(n, n.Perp)), () => s.Drum(r + 0.005, -0.045, 0.004, 0.003, 12));
     }
     // soft dark spot where something stands on the ground
     void Foot(Shapes3 s, Beam b) {
-      V3 h = b.Half, x = b.At.X*h.X, y = b.At.Y*h.Y, z = b.At.Z*h.Z; double low = b.At.P.Z - (Math.Abs(x.Z) + Math.Abs(y.Z) + Math.Abs(z.Z)), flat = Math.Abs(b.At.Z.Z); V3 c = b.At.P; if (b.Round && flat > 0.3) { V3 d = z.Z < 0 ? z : -z; c = b.At.P + d; low = c.Z; } double g = Meadow.Hill(c.X, c.Y); if (low > g + 0.06) return;
+      V3 h = b.Half, x = b.At.X*h.X, y = b.At.Y*h.Y, z = b.At.Z*h.Z; double low = b.At.P.Z - (Math.Abs(x.Z) + Math.Abs(y.Z) + Math.Abs(z.Z)), flat = Math.Abs(b.At.Z.Z); V3 c = b.At.P; if (b.Round && flat > 0.3) { V3 d = z.Z < 0 ? z : -z; c = b.At.P + d; low = c.Z; } double g = M.Ground(c.X, c.Y); if (low > g + 0.06) return;
       double hx, hy; Pose p; if (b.Round && flat > 0.3) { hx = hy = h.X*2 + 0.16; p = new Pose(new V3(c.X, c.Y, 0), Quat.Identity); } else { V3 e = h.X > h.Y ? b.At.X : b.At.Y; double yaw = Math.Atan2(e.Y, e.X); V3 ex = new V3(Math.Cos(yaw), Math.Sin(yaw), 0), ey = new V3(-ex.Y, ex.X, 0); hx = Math.Abs(x.Dot(ex)) + Math.Abs(y.Dot(ex)) + Math.Abs(z.Dot(ex)) + 0.25; hy = Math.Abs(x.Dot(ey)) + Math.Abs(y.Dot(ey)) + Math.Abs(z.Dot(ey)) + 0.25; p = new Pose(new V3(c.X, c.Y, 0), Quat.Axis(V3.UZ, yaw)); }
-      s.Ink(0, 0, 0); int from = s.G.Count, n = Math.Max(1, (int)(Math.Max(hx, hy)/0.8)); for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { var q = new V3[4]; for (int k = 0; k < 4; k++) { double u = (i + (k == 1 || k == 2 ? 1 : 0))*2.0/n - 1, v = (j + (k > 1 ? 1 : 0))*2.0/n - 1; V3 w = p*new V3(u*hx, v*hy, 0); w.Z = Meadow.Hill(w.X, w.Y) + 0.012; q[k] = w; } int o = s.G.Count; s.Poly(V3.UZ, q); for (int k = 0; k < 4 && o + k < s.G.Count; k++) { s.G.V[(o + k)*Geo.Stride + 11] = (float)((i + (k == 1 || k == 2 ? 1 : 0))*2.0/n - 1); s.G.V[(o + k)*Geo.Stride + 12] = (float)((j + (k > 1 ? 1 : 0))*2.0/n - 1); } }
+      s.Ink(0, 0, 0); int from = s.G.Count, n = Math.Max(1, (int)(Math.Max(hx, hy)/0.8)); for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { var q = new V3[4]; for (int k = 0; k < 4; k++) { double u = (i + (k == 1 || k == 2 ? 1 : 0))*2.0/n - 1, v = (j + (k > 1 ? 1 : 0))*2.0/n - 1; V3 w = p*new V3(u*hx, v*hy, 0); w.Z = M.Ground(w.X, w.Y) + 0.012; q[k] = w; } int o = s.G.Count; s.Poly(V3.UZ, q); for (int k = 0; k < 4 && o + k < s.G.Count; k++) { s.G.V[(o + k)*Geo.Stride + 11] = (float)((i + (k == 1 || k == 2 ? 1 : 0))*2.0/n - 1); s.G.V[(o + k)*Geo.Stride + 12] = (float)((j + (k > 1 ? 1 : 0))*2.0/n - 1); } }
     }
 
     // ---------- gates ----------
@@ -93,8 +93,8 @@ namespace Wash {
     static void Digits(Shapes3 s, string name, double h, double most, V3 at) { const double fat = 0.105; double w = Shapes3.TextWidth(name, h) + h*fat*2; if (w > most) h *= most/w; s.Ink(Dark, Mat.Cloth); s.Text(name, h, Turned(at, -V3.UY, V3.UZ), 0, fat); } // facing the one who comes: -x
 
     // Feather flag. The thin pieces of fabric beside the pole say how wide the sail is; without them it gets the usual shape, away from the opening.
-    static void FlagOf(Art art, Gate g, List<Beam> beams, HashSet<int> used) {
-      int pole = -1; double best = 9e9; for (int i = 0; i < beams.Count; i++) { var b = beams[i]; if (!b.Round || b.Half.Z < 1.0 || Math.Abs(b.At.Z.Z) < 0.9) continue; V3 q = g.At.Inv*b.At.P; double d = Math.Abs(q.X)*3 + Math.Abs(Math.Abs(q.Y) - g.W/2); if (d < best) { best = d; pole = i; } } if (pole < 0 || best > 2.5) return; var p = beams[pole]; double side = (g.At.Inv*p.At.P).Y < 0 ? -1 : 1, top = p.At.P.Z + p.Half.Z; V3 foot = new V3(p.At.P.X, p.At.P.Y, Meadow.Hill(p.At.P.X, p.At.P.Y)); 
+    void FlagOf(Art art, Gate g, List<Beam> beams, HashSet<int> used) {
+      int pole = -1; double best = 9e9; for (int i = 0; i < beams.Count; i++) { var b = beams[i]; if (!b.Round || b.Half.Z < 1.0 || Math.Abs(b.At.Z.Z) < 0.9) continue; V3 q = g.At.Inv*b.At.P; double d = Math.Abs(q.X)*3 + Math.Abs(Math.Abs(q.Y) - g.W/2); if (d < best) { best = d; pole = i; } } if (pole < 0 || best > 2.5) return; var p = beams[pole]; double side = (g.At.Inv*p.At.P).Y < 0 ? -1 : 1, top = p.At.P.Z + p.Half.Z; V3 foot = new V3(p.At.P.X, p.At.P.Y, M.Ground(p.At.P.X, p.At.P.Y)); 
       var cut = new List<(double Z, double H, double W, V3 Ink)>(); for (int i = 0; i < beams.Count; i++) { var b = beams[i]; if (b.Round || b.On != Stuff.Fabric || b.Half.X > 0.03 || used.Contains(i)) continue; V3 q = g.At.Inv*b.At.P - g.At.Inv*new V3(foot.X, foot.Y, g.At.P.Z); if (Math.Abs(q.X) > 0.1 || q.Y*side < 0 || Math.Abs(q.Y) > 1.2) continue; used.Add(i); cut.Add((b.At.P.Z - foot.Z, b.Half.Z, Math.Abs(q.Y) + b.Half.Y, b.Ink)); }
       double high = top - foot.Z; if (cut.Count == 0) { V3 ink = g.Colour == 0 ? new V3(0.86, 0.33, 0.06) : new V3(0.10, 0.34, 0.60); double[] w = { 0.60, 0.70, 0.66, 0.46 }; double lo = 0.26*high, h = (high*0.92 - lo)/8; for (int i = 0; i < 4; i++) cut.Add((lo + (2*i + 1)*h, h, w[i]*high/3.7, i%2 == 0 ? ink : White)); }
       cut.Sort((a, b) => a.Z.CompareTo(b.Z)); int n = cut.Count; double z0 = cut[0].Z - cut[0].H, last = cut[n - 1].Z, z1 = Math.Min(high - 0.03, cut[n - 1].Z + cut[n - 1].H + 0.22); Func<double, double> wide = z => { double w = cut[0].W; for (int i = 0; i + 1 < n; i++) if (z > cut[i].Z) w = cut[i].W + (cut[i + 1].W - cut[i].W)*Grain.St(cut[i].Z, cut[i + 1].Z, z); if (z > last) w = cut[n - 1].W*Math.Sqrt(Math.Max(0, 1 - Math.Pow((z - last)/(z1 - last), 2.2))); if (z < z0 + 0.12) w *= 0.9 + 0.1*(z - z0)/0.12; return Math.Max(w, 0.05); };
@@ -105,9 +105,9 @@ namespace Wash {
     }
 
     // a turning mark of the school: a tall pole with a padded piece at its top carries a pennant there
-    static void Pennant(Art art, Beam b, List<Beam> beams) {
+    void Pennant(Art art, Beam b, List<Beam> beams) {
       V3 h = b.Half; if (b.On != Stuff.Fabric || b.Round || h.Z < 0.25 || Math.Max(h.X, h.Y) > 0.07 || b.At.Z.Z < 0.99) return; bool pole = false; foreach (var p in beams) if (p.Round && p.On == Stuff.Metal && p.Half.Z > 1.2 && Math.Abs(p.At.Z.Z) > 0.99 && new V3(p.At.P.X - b.At.P.X, p.At.P.Y - b.At.P.Y, 0).Len < 0.05) { double top = p.At.P.Z + p.Half.Z; pole |= Math.Abs(top - b.At.P.Z) < h.Z + 0.15; } if (!pole) return;
-      V3 c = b.At.P; double ground = Meadow.Hill(c.X, c.Y), up = c.Z - ground; var s = new Shapes3(); V3 y = -V3.UY; const int nu = 12; for (int i = 0; i < nu; i++) { double u0 = i/(double)nu, u1 = (i + 1.0)/nu, x0 = 0.03 + 1.05*u0, x1 = 0.03 + 1.05*u1, z0 = (h.Z - 0.02)*(1 - 0.72*u0), z1 = (h.Z - 0.02)*(1 - 0.72*u1); s.Ink(i > 3 && i < 7 ? White : b.Ink, Mat.Cloth); s.Quad(new V3(x0, 0, up - z0), new V3(x1, 0, up - z1), new V3(x1, 0, up + z1), new V3(x0, 0, up + z0), y, y, y, y); }
+      V3 c = b.At.P; double ground = M.Ground(c.X, c.Y), up = c.Z - ground; var s = new Shapes3(); V3 y = -V3.UY; const int nu = 12; for (int i = 0; i < nu; i++) { double u0 = i/(double)nu, u1 = (i + 1.0)/nu, x0 = 0.03 + 1.05*u0, x1 = 0.03 + 1.05*u1, z0 = (h.Z - 0.02)*(1 - 0.72*u0), z1 = (h.Z - 0.02)*(1 - 0.72*u1); s.Ink(i > 3 && i < 7 ? White : b.Ink, Mat.Cloth); s.Quad(new V3(x0, 0, up - z0), new V3(x1, 0, up - z1), new V3(x1, 0, up + z1), new V3(x0, 0, up + z0), y, y, y, y); }
       art.Sails.Add((new Pose(new V3(c.X, c.Y, ground), Quat.Axis(V3.UZ, 0.7)), s.G.Parts()));
     }
 
