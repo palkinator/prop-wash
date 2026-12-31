@@ -44,7 +44,7 @@ namespace Wash {
   public class Drone {
     public const double Dt = 0.001;
     public World W; public Build B = Build.Standard; public Pose At; public V3 V, Om; // position and attitude, speed (world), turn rate (own axes)
-    public readonly double[] Rpm = new double[4], Duty = new double[4], Push = new double[4], Prop = { 1, 1, 1, 1 }; // Rpm in rad/s; Prop: 1 whole, 0 gone
+    public readonly double[] Rpm = new double[4], Duty = new double[4], Push = new double[4], Prop = { 1, 1, 1, 1 }; public readonly bool[] Back = new bool[4]; // Rpm in rad/s; Prop: 1 whole, 0 gone; Back: turns the wrong way round (turtle mode), then Push is negative
     public double Charge = 1, Volt = 25.1, Amp, UsedAh; double slow; readonly double[] amp = new double[4], down = new double[4], shake = new double[4], ring = new double[4];
     public bool Damage = true, Endless; // Endless: the battery never runs down
     public V3 Acc, Air; public double Dirty; // felt acceleration (own axes), speed against the air (own axes), 0..1 how much the props are in their own wash
@@ -55,36 +55,38 @@ namespace Wash {
 
     public Drone(World w) { W = w; }
     public const double Stand = 0.020; // height of the centre when it stands on its arms
-    public void Place(V3 p, double yaw) { At = new Pose(p, Quat.Axis(V3.UZ, yaw)); V = Om = V3.Zero; Array.Clear(Rpm, 0, 4); Array.Clear(down, 0, 4); Array.Clear(ring, 0, 4); Acc = V3.UZ*Spec.G; Touching = InLeaves = false; Dirty = 0; puffs = 0; near.Clear(); }
+    public void Place(V3 p, double yaw) { At = new Pose(p, Quat.Axis(V3.UZ, yaw)); V = Om = V3.Zero; Array.Clear(Rpm, 0, 4); Array.Clear(Back, 0, 4); Array.Clear(down, 0, 4); Array.Clear(ring, 0, 4); Acc = V3.UZ*Spec.G; Touching = InLeaves = false; Dirty = 0; puffs = 0; near.Clear(); }
     public void Repair() { for (int i = 0; i < 4; i++) Prop[i] = 1; }
     public void NewBattery() { Charge = 1; slow = 0; UsedAh = 0; Volt = Spec.Cells*Spec.Ocv(1); Amp = 0; }
     public double CellVolt { get { return Volt/Spec.Cells; } } public double Speed { get { return V.Len; } } public V3 Up { get { return At.Z; } }
 
-    public void Step(double[] duty) {
+    const double Wrong = 0.40; // a propeller that turns backwards has its rounded edge at the back and its hollow side in front: a little more than half the thrust at the same throttle
+    public void Step(double[] duty) { // duty 0 to 1; negative: the same, turning backwards
       const double dt = Dt; W.Blow(dt); Quat inv = At.R.Inv; Air = inv*(V - W.Wind(At.P)); Ground = At.P.Z - W.Ground(At.P.X, At.P.Y);
       V3 f = V3.Zero, t = V3.Zero; double spin = 0, load = 1.5; dirtier = Dirty; Dirty = 0; V3 upW = At.Z; bool nearGround = upW.Z > 0.3 && Ground < 0.7; Trail(dt); double run = Math.Sqrt(Air.X*Air.X + Air.Y*Air.Y), stir = Math.Exp(-dt*Math.Clamp(Air.Len*5, 30, 120)), kick = Math.Sqrt(1 - stir*stir);
       for (int i = 0; i < 4; i++) {
-        V3 r = Spec.Hub[i], u = Air + Om.Cross(r); if (near.Count > 0) u -= inv*Wake(At*r, i, stir, kick); if (gusty) u -= inv*(W.Wind(At*r) - W.Wind(At.P)); double w = Rpm[i], flat = Math.Sqrt(u.X*u.X + u.Y*u.Y), vi = down[i];
+        V3 r = Spec.Hub[i], u = Air + Om.Cross(r); if (near.Count > 0) u -= inv*Wake(At*r, i, stir, kick); if (gusty) u -= inv*(W.Wind(At*r) - W.Wind(At.P)); double w = Rpm[i], way = Back[i] ? -1 : 1, uz = way*u.Z, flat = Math.Sqrt(u.X*u.X + u.Y*u.Y), vi = down[i];
         // ground effect: close to the ground the air can't get away, less downwash, more lift
         double ge = 1, floor = 0; if (nearGround) { V3 h = At*r; double z = Math.Max(0.01, (h.Z - W.Ground(h.X, h.Y))/upW.Z); ge = 1 - 0.5*Math.Exp(-z/0.13); floor = Smooth(0.45, 0.08, z); }
         double lead = 0; if (run > 1) for (int j = 0; j < 4; j++) { if (j == i) continue; V3 gap = Spec.Hub[j] - r; double c = (gap.X*Air.X + gap.Y*Air.Y)/(gap.Len*run); if (c > 0.3) lead += c*c*c*down[j]; } // a propeller behind another one flies in its downwash: up to a tenth less thrust
-        if (lead > 0) lead *= Behind*Smooth(0.6, 3.0, run/Math.Max(0.3, u.Z + vi));
-        double flow = u.Z + vi*ge + lead, bite = Math.Clamp(w*Spec.Pitch - flow, -Spec.Stall*w*0.6, Spec.Stall*w), blade = Prop[i] > 0 ? 0.25 + 0.75*Prop[i] : 0, thrust = Spec.Lift*w*bite*blade;
+        if (lead > 0) lead *= Behind*Smooth(0.6, 3.0, run/Math.Max(0.3, uz + vi));
+        double flow = uz + vi*ge + lead, bite = Math.Clamp(w*Spec.Pitch - flow, -Spec.Stall*w*0.6, Spec.Stall*w), blade = (Prop[i] > 0 ? 0.25 + 0.75*Prop[i] : 0)*(Back[i] ? Wrong : 1), thrust = Spec.Lift*w*bite*blade;
         // downwash by momentum theory, with the measured curve where the theory fails: sinking into the own wash (vortex ring)
         double vh = Math.Sqrt(Math.Max(0, thrust)/(2*Spec.Rho*Spec.Disc)), want = 0, dirty = 0;
         if (vh > 0.3) {
-          double x = u.Z/vh, mu = flat/vh, still = x >= 0 ? -x/2 + Math.Sqrt(x*x/4 + 1) : x > -2 ? 1 + x*(-1.125 + x*(-1.372 + x*(-1.718 - 0.655*x))) : -x/2 - Math.Sqrt(x*x/4 - 1);
+          double x = uz/vh, mu = flat/vh, still = x >= 0 ? -x/2 + Math.Sqrt(x*x/4 + 1) : x > -2 ? 1 + x*(-1.125 + x*(-1.372 + x*(-1.718 - 0.655*x))) : -x/2 - Math.Sqrt(x*x/4 - 1);
           double slide = 1/Math.Sqrt(mu*mu + Math.Max(0.05, (x + vi/vh)*(x + vi/vh))), b = Smooth(0.3, 1.3, mu); want = vh*(still*(1 - b) + Math.Min(slide, 1.9)*b);
           dirty = Smooth(-0.3, -1.2, x)*(1 - Smooth(-1.3, -2.0, x))*(1 - Smooth(0.5, 1.6, mu));
         }
         double burst = Math.Abs(vh - ring[i])/Math.Max(1, Math.Max(vh, ring[i])); ring[i] += (vh - ring[i])*dt/0.25; // the ring of air round a propeller needs a moment to form and to fall apart; when the throttle changes meanwhile, it does so in bursts
         want *= 1 + 0.15*dirty; down[i] += (want - vi)*dt/Math.Max(0.003, 0.212*Spec.PropR/Math.Max(1, Math.Abs(vi))); // the air follows almost at once
         shake[i] += -shake[i]*dt/Eddy + Math.Sqrt(2*dt/Eddy)*World.Normal(rnd); Dirty += dirty/4; thrust *= 1 + (0.16*dirty*Wash*(1 + Burst*burst) + 0.06*floor)*Math.Clamp(shake[i], -2.2, 2.2); // close to the ground the downwash comes back up unevenly
-        // motor; switched off it turns freely in the wind
-        double q = w < 1 ? 0 : Math.Max(-0.02, Spec.Lift*bite*blade*(flow + vi*(Spec.Waste - 1))) + Spec.Friction*w*w*blade, a = duty[i] <= 0 ? 0 : Math.Clamp((Math.Min(duty[i], 1)*Volt - B.Ke*w)/B.Rm, -30, B.MaxAmp), drive = B.Ke*(a - Spec.Idle*Math.Min(1, w/20));
-        amp[i] = a; load += Math.Clamp(duty[i], 0, 1)*a; Rpm[i] = Math.Max(0, w + (drive - q)/Spec.Jr*dt); Duty[i] = duty[i]; Push[i] = thrust;
+        // motor; switched off it turns freely in the wind. To turn the other way round it first has to be braked to a standstill
+        double pull = Math.Abs(duty[i]); if (duty[i] != 0 && duty[i] < 0 != Back[i]) { if (w < 25) { Back[i] = !Back[i]; w = Rpm[i] = 0; way = -way; } else pull = 1e-9; }
+        double q = w < 1 ? 0 : Math.Max(-0.02, Spec.Lift*bite*blade*(flow + vi*(Spec.Waste - 1))) + Spec.Friction*w*w*blade, a = pull <= 0 ? 0 : Math.Clamp((Math.Min(pull, 1)*Volt - B.Ke*w)/B.Rm, -30, B.MaxAmp), drive = B.Ke*(a - Spec.Idle*Math.Min(1, w/20));
+        amp[i] = a; load += Math.Clamp(pull, 0, 1)*a; Rpm[i] = Math.Max(0, w + (drive - q)/Spec.Jr*dt); Duty[i] = duty[i]; Push[i] = way*thrust;
         // on the body: thrust, drag of the turning blades in the side wind, reaction of the motor; a broken prop shakes the frame
-        V3 side = new V3(-u.X, -u.Y, 0)*(Spec.Side*w*Prop[i]), p = new V3(side.X, side.Y, thrust); f += p; t += r.Cross(p) + V3.UZ*(-Spec.Spin[i]*drive); spin += Spec.Spin[i]*Spec.Jr*w;
+        V3 side = new V3(-u.X, -u.Y, 0)*(Spec.Side*w*Prop[i]), p = new V3(side.X, side.Y, way*thrust); f += p; t += r.Cross(p) + V3.UZ*(-Spec.Spin[i]*way*drive); spin += Spec.Spin[i]*way*Spec.Jr*w;
         if (Prop[i] < 1) { phase[i] += w*dt; double k = (1 - Prop[i])*3.2e-7*w*w; f += new V3(Math.Cos(phase[i]), Math.Sin(phase[i]), 0)*k; t += r.Cross(new V3(Math.Cos(phase[i]), Math.Sin(phase[i]), 0)*k); }
       }
       t -= Om.Cross(V3.UZ*spin); // the props are gyroscopes
@@ -144,7 +146,7 @@ namespace Wash {
       }
       V3 push = V3.Zero; foreach (var h in hits) {
         push += h.N*Math.Max(0, -h.D - 0.001 - push.Dot(h.N))*0.25; double hard = h.Pn/B.Mass; if (h.Prop < 0) { HitSpeed = Math.Max(HitSpeed, hard); continue; }
-        int m = h.Prop; double w = Rpm[m]; V3 rim = h.R - Spec.Hub[m], tip = V3.UZ.Cross(rim)*(Spec.Spin[m]*w); Kick(Spec.Hub[m], At.R*tip.Unit*(-Spec.Jr*0.035*w/Spec.PropR)); Rpm[m] = w*0.965; StrikeSpeed = Math.Max(StrikeSpeed, Math.Min(1, w/2500)*(1 + hard)); // the blade claws at what it hits and stalls the motor
+        int m = h.Prop; double w = Rpm[m]; V3 rim = h.R - Spec.Hub[m], tip = V3.UZ.Cross(rim)*(Spec.Spin[m]*(Back[m] ? -w : w)); Kick(Spec.Hub[m], At.R*tip.Unit*(-Spec.Jr*0.035*w/Spec.PropR)); Rpm[m] = w*0.965; StrikeSpeed = Math.Max(StrikeSpeed, Math.Min(1, w/2500)*(1 + hard)); // the blade claws at what it hits and stalls the motor
         if (Damage && (-h.V0 > 2.2 && w > 500 || -h.V0 > 7)) Break(m, 0.34);
       }
       At.P += push;

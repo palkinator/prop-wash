@@ -14,10 +14,11 @@ namespace Wash {
     public double MaxRate = 600, MaxYaw = 360, MaxTilt = 55, MaxSpeed = 20; public bool Brake = true; // deg/s, deg/s, deg; m/s at the full forward slide in Angle; whether Angle brakes when the cap is let go
     public double Level;                                  // throttle 0..1 as shown on the screen; in Hold it is the setting itself
     public bool Landed = true, Crashed, Off;
+    public bool CanFlip, Flipping;                        // turtle mode: allowed at all (the player flies, there is signal, no water); two motors are turning it over right now
     public V3 Want;                                       // wanted turn rates (rad/s)
     V3 sum, last, dRate, wantLast, g1, g2, d1; double slowT, boost, surge; readonly Random noise = new Random(3); double calm, lying, heap, contact; V3 drift; const double Deg = Math.PI/180, Dt = Drone.Dt;
 
-    public void Reset(double yaw = 0) { sum = last = dRate = wantLast = Want = V3.Zero; heap = contact = 0; drift = V3.Zero; calm = lying = pace = sink = 0; fresh = first = true; Level = 0; Landed = true; Crashed = Off = false; Array.Clear(Out, 0, 4); }
+    public void Reset(double yaw = 0) { sum = last = dRate = wantLast = Want = V3.Zero; heap = contact = 0; drift = V3.Zero; calm = lying = pace = sink = 0; fresh = first = true; Level = 0; Landed = true; Crashed = Off = Flipping = free = false; stand = 0; Array.Clear(Out, 0, 4); }
     public void Airborne() { Reset(); Landed = false; Level = Hover; } // put into the air by the game
     public void Switch(Mode m) { if (m == Mode) return; Mode = m; fresh = true; if (Hold) Level = Landed ? 0 : Hover; }
     bool fresh = true; public double Hover = 0.25;        // throttle that carries the drone right now
@@ -32,6 +33,7 @@ namespace Wash {
       // with the motors running a drone on its back or side rattles and never lies quite still: it is a crash too when it does not get away from the place. So is one that stands upright but has lost a propeller: it can't take off any more
       contact = d.Touching ? 0 : contact + Dt; drift += (d.On == null ? d.V : d.V - d.On.Speed(d.At.P))*Dt; bool gone = d.Prop[0] <= 0 || d.Prop[1] <= 0 || d.Prop[2] <= 0 || d.Prop[3] <= 0; if (upright > 0.5 && !gone || contact > 0.25 || drift.Len > 0.3) { heap = 0; drift = V3.Zero; } else if ((heap += Dt) > 1.2) Crashed = Off = true;
       if (Hold && !Off) Level = Math.Clamp(Level + u*Dt*0.9, 0, 1);
+      if (Crashed && CanFlip && !gone) { if (Turtle(d, still, upright)) return; } else Flipping = free = false;
       if (Off) { Array.Clear(Out, 0, 4); Level = Hold ? Level : 0; Want = V3.Zero; return; }
       if (Landed) {
         if (Hold ? Level > Hover*0.95 : u > 0.12) { Landed = false; fresh = true; sum = V3.Zero; calm = 0; }
@@ -61,6 +63,16 @@ namespace Wash {
       if (push < 0.3*weight && Math.Abs(Want.Z) < 5*Deg) { double leave = Math.Clamp((-d.Air.Z - 10)/3, 0, 1)*Math.Clamp((Slack - Math.Abs(e.Z)/Deg)/8, 0, 1); if (leave > 0) { sum = new V3(sum.X, sum.Y, sum.Z*(1 - 8*Dt*leave)); az *= 1 - leave; } }
       Mix(d, push, ax*d.B.Inertia.X, ay*d.B.Inertia.Y, az*d.B.Inertia.Z);
     }
+    // Turtle mode, the "flip over after crash" of Betaflight. After a crash the cap has to come back to the middle once; tilting it then makes the two motors on that side turn backwards. They
+    // push the drone the way it would turn in the air, over the opposite arms and back onto its feet. Like in the newer versions the motors stop as soon as it tips over by itself, and slow
+    // down when it turns too fast. On its feet and still it is ready again, exactly as after a landing. A lost propeller can't be helped this way.
+    bool free; double stand, wasUp; bool Turtle(Drone d, bool still, double upright) {
+      double tilt = Math.Min(1, Math.Sqrt(Cap[3]*Cap[3] + Cap[4]*Cap[4])), rate = (upright - wasUp)/Dt; wasUp = upright; Array.Clear(Out, 0, 4); Level = 0; Want = V3.Zero; if (tilt < 0.10) free = true; stand = still && upright > 0.75 ? stand + Dt : 0;
+      if (stand > 0.35) { double h = Hover; Reset(); Hover = h; return true; } double turn = (d.Om.X*Cap[4] + d.Om.Y*Cap[3])/Math.Max(0.1, tilt); Flipping = free && tilt > FlipAt && upright < 0.7 && !(rate > 1 && upright + 0.12*rate > 0.2); if (!Flipping) return true;
+      double p = (0.52 + 0.23*(tilt - FlipAt)/(1 - FlipAt))*Math.Clamp(1.3 - turn/9, 0, 1); for (int i = 0; i < 4; i++) { V3 h = Spec.Hub[i]; double m = (Cap[3]*Math.Sign(h.X) - Cap[4]*Math.Sign(h.Y))/tilt; Out[i] = m > 0.25 ? -Math.Min(0.85, p*m) : 0; } return true;
+    }
+    public const double FlipAt = 0.22;                    // how far the cap must be tilted
+
     V3 ffs; public static double Slack = 20, KP = 78, KD = 0.95, Noise = 5;
 
     // The motors lift eleven times the weight, so the first half of the way up has to be gentle; the full push is still full throttle.

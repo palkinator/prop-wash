@@ -23,7 +23,7 @@ namespace Wash {
     public double Volt = 25, CellVolt = 4.2, Charge = 1, Amp, UsedMah; // whole battery, one cell, 0..1
     public double Speed, Height, Climb, Distance, HomeTurn, Time;       // km/h, m, m/s, m from the pad, direction of the pad relative to the nose (rad, positive = to the right), seconds in the air
     public double Pitch, Roll, CamUp;                   // of the drone, degrees: nose up positive, right side down positive; camera tilt, degrees up
-    public bool Landed = true, Crashed, Off, LowBattery, Empty, OutOfRange, Recentre; // Recentre: the drone waits until the cap is let go
+    public bool Landed = true, Crashed, Off, LowBattery, Empty, OutOfRange, Recentre, CanFlip, Flipping; // Recentre: the drone waits until the cap is let go; CanFlip: after this crash turtle mode can put it back on its feet; Flipping: it is doing so
     public int Broken; public double Signal = 1, Dirty; // broken props; radio 0..1; 0..1 flying in its own wash
     public Cam Camera; public string Note = "";         // short line for the pilot, or empty
     public bool Mouse, Pad, Muted, Sticks = true; public string MouseName = ""; public double Fps;
