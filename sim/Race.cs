@@ -62,10 +62,11 @@ namespace Wash {
       for (int i = 0; i < inv.Length; i++) {
         if (!((Course.Gates[i].At.P - now).Len2 < reach[i])) continue; int way = Course.Gates[i].Pass(before, now);
         if (i == Target) { if (way == 1) { Through(d); if (Stage != Stage.Fly) return; break; } double x0 = (inv[i]*before).X, x1 = (inv[i]*now).X; if (way == -1) Miss(true); else if (x0 < 0 && x1 >= 0) Miss(false); else if (x1 < -1.5) astray = false; }
-        else if (way != 0 && (Done == 0 || i != Course.Order[(Done - 1)%Course.Order.Count])) { astray = false; Miss(false); } // turning back through the last one is allowed
+        else if (way != 0 && !Same(i, Target) && (Done == 0 || !Same(i, Course.Order[(Done - 1)%Course.Order.Count]))) { astray = false; Miss(false); } // turning back through the last one is allowed
       }
       Standing(); if (Time > Limit) { Stage = Stage.Done; Passed = false; Stars = 0; Goal = ""; Target = Then = -1; Result = "Time is up after " + Clock(Time) + ", " + Done + " of " + Of + " gates done"; News.Enqueue("fail"); }
     }
+    bool Same(int i, int j) { return i == j || (Course.Gates[i].At.P - Course.Gates[j].At.P).Len2 < 1; } // one opening may be two gates, there and back
     void Miss(bool wrongWay) { string n = Course.Gates[Target].Name; if (astray && !wrongWay) return; if (!astray) { Misses++; News.Enqueue("miss"); } astray = true; Goal = wrongWay ? "Gate " + n + " from the other side" : "Back to gate " + n; }
     void Through(Drone d) {
       int n = Course.Order.Count; Done++; astray = false; Goal = ""; Mine.Gates.Add(Time); News.Enqueue("gate"); Gap = double.NaN; GapName = ""; foreach (var r in Rivals) { double g = Time - r.Gates[Done-1]; if (!(Math.Abs(Gap) <= Math.Abs(g))) { Gap = g; GapName = r.Name; } } if (Best != null) ToBest = Time - Best.Gates[Done-1];

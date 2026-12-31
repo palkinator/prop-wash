@@ -93,9 +93,10 @@ namespace Wash.Hunts {
   // ---------- openings against the clock ----------
   class Openings : Timed {
     public static readonly string[] Names = { "Market hall, west door", "Market hall, east door", "Between the towers", "Mint yard, east arch", "Mint yard, west arch", "Under the railway, west", "Pavilion in the park", "Frame on the crane", "Building site, second floor", "Bridge three", "Under the footbridge", "Narrow alley" };
+    public static readonly string[] Foundry = { "Foundry, under the bridge", "Foundry, through the press", "Foundry, east gate", "Foundry, loading door", "Foundry, under the conveyor", "Foundry, foot of the stairs", "Foundry, broken wall", "Foundry, aisle roof, south", "Foundry, roof hole, west", "Foundry, alley door", "Gallery", "Boiler house, roof hole", "Pipe in the yard", "Foundry, flue" };
     public const double Limit = 360, Fine = 2; readonly double[] reach; readonly bool[] done; readonly string[] goals; int wait; double sore, since = 9; public double Fines; // sore: seconds until the next touch counts; since: time since the last note
-    public Openings(GameInfo g, Place p, Mode m) : base(g, p, m, Limit) {
-      var all = ((City)p).Gaps; foreach (string n in Names) { var x = all.Find(q => q.Name == n); if (x == null) throw new InvalidOperationException("no opening called " + n); Course.Gates.Add(x); Course.Order.Add(Course.Order.Count); } Of = Course.Gates.Count; done = new bool[Of]; reach = new double[Of]; goals = new string[Of];
+    public Openings(GameInfo g, Place p, Mode m, string[] which = null) : base(g, p, m, Limit) {
+      var all = ((City)p).Gaps; foreach (string n in which ?? Names) { var x = all.Find(q => q.Name == n); if (x == null) throw new InvalidOperationException("no opening called " + n); Course.Gates.Add(x); Course.Order.Add(Course.Order.Count); } Of = Course.Gates.Count; done = new bool[Of]; reach = new double[Of]; goals = new string[Of];
       for (int i = 0; i < Of; i++) { var q = Course.Gates[i]; double r = Math.Sqrt(q.W*q.W + q.H*q.H)/2 + 1; reach[i] = r*r; goals[i] = q.Name; }
     }
     public bool Open(int i) { return !done[i]; }
@@ -213,7 +214,7 @@ namespace Wash.Hunts {
   class Hunter : Hand {
     readonly Timed g; readonly Air air; readonly List<V3> way = new List<V3>(); int seg, done, goal = -1, mark; /* mark: place of the goal in the way */ double pause, still, best, wait, climb, rest; /* climb: gets away from something it is stuck at; rest: until it may think of a new way again */ readonly HashSet<int> skip = new HashSet<int>(); public int Lost; protected override Challenge Task { get { return g; } } readonly Gate[] gate; readonly V3[] spot; List<int> tour;
     public Hunter(Timed g, Place m, Drone d, Fc f, double skill, int seed) : base(m, d, f, skill, seed) {
-      this.g = g; air = Air.Of(m); if (g is Openings o) { gate = o.Course.Gates.ToArray(); spot = gate.Select(x => x.At.P).ToArray(); } else { spot = g.Things.Select(t => t.At.P).ToArray(); var gaps = (m as City)?.Gaps; var b = (Balloons)g; gate = spot.Select((p, i) => double.IsNaN(b.Yaw(i)) ? gaps?.Find(x => (x.At.P - p).Len < 1.2) : new Gate { At = new Pose(p, Quat.Axis(V3.UZ, b.Yaw(i))) }).ToArray(); }
+      this.g = g; air = Air.Of(m); if (g is Openings o) { gate = o.Course.Gates.ToArray(); spot = gate.Select(x => x.At.P).ToArray(); } else { spot = g.Things.Select(t => t.At.P).ToArray(); var gaps = (m as City)?.Gaps; var b = g as Balloons; gate = spot.Select((p, i) => b == null || double.IsNaN(b.Yaw(i)) ? gaps?.Find(x => (x.At.P - p).Len < 1.2) : new Gate { At = new Pose(p, Quat.Axis(V3.UZ, b.Yaw(i))) }).ToArray(); }
       if (g is Openings && skill > 0.45) tour = Tour(d.At.P); wait = By(0.45, 0.2);
     }
     bool Left(int i) { return g is Openings o ? o.Open(i) : !g.Things[i].Gone; }
@@ -230,7 +231,7 @@ namespace Wash.Hunts {
     }
     void Plan() {
       rest = 0.4; way.Clear(); seg = 0; best = 1e9; still = 0; for (int t = 0; t < 4; t++) { goal = Choose(d.At.P, -1); if (goal < 0) { if (skip.Count == 0) return; skip.Clear(); continue; } if (Lead(d.At.P, goal, way)) break; way.Clear(); skip.Add(goal); Lost++; } if (way.Count == 0) return;
-      int next = Choose(way[^1], goal); if (next >= 0) Lead(way[^1], next, way); for (int i = way.Count - 1; i > 0; i--) if ((way[i] - way[i-1]).Len < 0.3) way.RemoveAt(i); mark = 0; for (int i = 1; i < way.Count; i++) if ((way[i] - spot[goal]).Len < (way[mark] - spot[goal]).Len - 0.01) mark = i;
+      int next = Choose(way[^1], goal); if (next >= 0) Lead(way[^1], next, way); else if (g is not Openings && way.Count > 1) { V3 on = (way[^1] - way[^2]).Unit; double far = 5; while (far > 1 && !air.Sight(way[^1], way[^1] + on*far, 0.8)) far -= 1; if (far > 1) way.Add(way[^1] + on*far); } /* nothing after it: through it and on, not up to it */ for (int i = way.Count - 1; i > 0; i--) if ((way[i] - way[i-1]).Len < 0.3) way.RemoveAt(i); mark = 0; for (int i = 1; i < way.Count; i++) if ((way[i] - spot[goal]).Len < (way[mark] - spot[goal]).Len - 0.01) mark = i;
     }
     protected override void Think(double[] c, double dt) {
       if (clock < wait) return; if (f.Landed) { Lift(c); return; } rest -= dt; if (climb > 0) { climb -= dt; V3 n; double q = air.Close(d.At.P, 1, out n); Vel(c, V3.UZ*(n.Z < -0.5 ? -2 : 2.5) + (q < 1 ? n*1.5 : V3.Zero), Lessons.Exercise.Nose(d)); if (climb <= 0) Plan(); return; }

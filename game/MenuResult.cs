@@ -15,13 +15,13 @@ namespace Wash {
       else if (r != null) { string to = next == null ? null : Courses.Find(next).Name; if (ok && to != null) { button("Next course: " + to, () => Compete(next, c.Mode)); button("Again", again); } else { button("Again", again); if (to != null) button("Next course: " + to, () => Compete(next, c.Mode)); } button("List of courses", () => OpenRaces(c.Id)); }
       else {
         string to = next == null ? null : School.Find(next).Name; if (ok && to != null) button("Next lesson: " + to, () => Begin(next, false)); else if (ok) button("The last lesson. On to the races", () => OpenRaces()); button("Again", again); button("Watch the teacher", () => Begin(c.Id, true)); if (!ok && to != null) button("Next lesson: " + to, () => Begin(next, false)); button("List of lessons", () => OpenSchool(c.Id)); }
-      button("Main menu", () => Home?.Invoke()); Foot(p, "Enter or push the cap down: OK     Arrows or slide the cap: choose     Esc or button 1: list"); if (r != null) RaceResult(p, r, 468, 772); else LessonResult(p, c, next, 468, 772);
+      if (Current != null && !watched) { Replays2(p, x, y, w, ref row); y += 46; } button("Main menu", () => Home?.Invoke()); Foot(p, "Enter or push the cap down: OK     Arrows or slide the cap: choose     Esc or button 1: list"); if (r != null) RaceResult(p, r, 468, 772); else LessonResult(p, c, next, 468, 772);
     }
 
     // a game is played again and again, so "Again" comes first
     void GamePage(Pen p, Game g) {
       const float x = 40, w = 372; float y = 80; int row = 0; Title(p, g.Passed ? "GAME FINISHED" : "GAME NOT FINISHED"); Action<string, Action> button = (name, go) => { Button(p, x, y, w, name, row++, go, row == 1); y += 46; }; string next = NextGame(g.Id);
-      button("Again", () => Again?.Invoke()); if (next != null) button("Next game: " + Wash.Games.Find(next).Name, () => Enter(next, g.Mode)); button("List of games", () => OpenGames(g.Id)); button("Main menu", () => Home?.Invoke()); Foot(p, "Enter or push the cap down: OK     Arrows or slide the cap: choose     Esc or button 1: list"); GameResult(p, g, 468, 772);
+      button("Again", () => Again?.Invoke()); if (next != null) button("Next game: " + Wash.Games.Find(next).Name, () => Enter(next, g.Mode)); button("List of games", () => OpenGames(g.Id)); if (Current != null) { Replays2(p, x, y, w, ref row); y += 46; } button("Main menu", () => Home?.Invoke()); Foot(p, "Enter or push the cap down: OK     Arrows or slide the cap: choose     Esc or button 1: list"); GameResult(p, g, 468, 772);
     }
     void GameResult(Pen p, Game g, float x, float w) {
       var o = g.Info; float y = 98; p.Text(p.Fit(o.Name, 26, w - 90, true), x, y, 26, Ui.Text, -1, true); p.Text(Ui.Modes[(int)g.Mode], x + w, y, 18, Ui.Accent, 1, true); y += 56; int medal = g.Passed ? Math.Clamp(g.Stars, 0, 3) : 0; double score = o.Points ? Math.Round(g.Score) : g.Score, best = Scored(g.Id, g.Mode).Time;

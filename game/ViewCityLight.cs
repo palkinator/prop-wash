@@ -5,23 +5,24 @@ namespace Wash {
 
   // straight lines through the town: boxes in a grid of 8 m, every square knows how high its things are
   class Rays {
-    struct Box { public V3 Lo, Hi, Half; public bool Turned; public V3 At, X, Y, Z; }
+    struct Box { public V3 Lo, Hi, Half; public bool Turned, Glass; public V3 At, X, Y, Z; }
     const double C = 8; const int N = 88; const double R = N*C/2; readonly Box[] box; readonly int[][] cell = new int[N*N][]; readonly double[] top = new double[N*N]; readonly double most;
     public Rays(World w) {
-      var l = new List<Box>(); foreach (var s in w.Solids) { if (s.IsBox) { if (Math.Max(s.Half.X, Math.Max(s.Half.Y, s.Half.Z)) < 0.35) continue; V3 z = s.At.Z, x = s.At.X; l.Add(new Box { Lo = s.Lo, Hi = s.Hi, Half = s.Half, At = s.At.P, X = x, Y = s.At.Y, Z = z, Turned = Math.Abs(z.Z) < 0.99999 || Math.Min(Math.Abs(x.X), Math.Abs(x.Y)) > 1e-5 }); } else if (s.R > 0.3) { V3 e = new V3(s.R, s.R, 0)*0.86; l.Add(new Box { Lo = V3.Min(s.A, s.B) - e, Hi = V3.Max(s.A, s.B) + e }); } }
+      var l = new List<Box>(); foreach (var s in w.Solids) { if (s.IsBox) { if (Math.Max(s.Half.X, Math.Max(s.Half.Y, s.Half.Z)) < 0.35) continue; V3 z = s.At.Z, x = s.At.X; l.Add(new Box { Glass = s.Glass, Lo = s.Lo, Hi = s.Hi, Half = s.Half, At = s.At.P, X = x, Y = s.At.Y, Z = z, Turned = Math.Abs(z.Z) < 0.99999 || Math.Min(Math.Abs(x.X), Math.Abs(x.Y)) > 1e-5 }); } else if (s.R > 0.3) { V3 e = new V3(s.R, s.R, 0)*0.86; l.Add(new Box { Lo = V3.Min(s.A, s.B) - e, Hi = V3.Max(s.A, s.B) + e }); } }
       box = l.ToArray(); var c = new List<int>[N*N]; for (int k = 0; k < box.Length; k++) { most = Math.Max(most, box[k].Hi.Z); for (int j = I(box[k].Lo.Y); j <= I(box[k].Hi.Y); j++) for (int i = I(box[k].Lo.X); i <= I(box[k].Hi.X); i++) { int o = j*N + i; (c[o] ??= new List<int>()).Add(k); top[o] = Math.Max(top[o], box[k].Hi.Z); } } for (int o = 0; o < N*N; o++) cell[o] = c[o] == null ? Array.Empty<int>() : c[o].ToArray(); }
     static int I(double v) { return Math.Clamp((int)Math.Floor((v + R)/C), 0, N - 1); }
     static bool Slab(double o, double d, double lo, double hi, ref double t0, ref double t1) { if (Math.Abs(d) < 1e-12) return o > lo && o < hi; double a = (lo - o)/d, b = (hi - o)/d; if (a > b) (a, b) = (b, a); if (a > t0) t0 = a; if (b < t1) t1 = b; return t0 < t1; }
     bool Hit(in Box b, V3 p, V3 d, double far, out double t0) {
       t0 = 0; double t1 = far; if (!b.Turned) return Slab(p.X, d.X, b.Lo.X, b.Hi.X, ref t0, ref t1) && Slab(p.Y, d.Y, b.Lo.Y, b.Hi.Y, ref t0, ref t1) && Slab(p.Z, d.Z, b.Lo.Z, b.Hi.Z, ref t0, ref t1);
       V3 q = p - b.At; return Slab(q.Dot(b.X), d.Dot(b.X), -b.Half.X, b.Half.X, ref t0, ref t1) && Slab(q.Dot(b.Y), d.Dot(b.Y), -b.Half.Y, b.Half.Y, ref t0, ref t1) && Slab(q.Dot(b.Z), d.Dot(b.Z), -b.Half.Z, b.Half.Z, ref t0, ref t1); }
-    public bool Free(V3 p, V3 d, double far) {
+    public bool Free(V3 p, V3 d, double far, bool through = false) { // through: dirty glass lets the light of the sky in, but not the sun
       double t = 0; int i = (int)Math.Floor((p.X + R)/C), j = (int)Math.Floor((p.Y + R)/C), si = d.X > 0 ? 1 : -1, sj = d.Y > 0 ? 1 : -1; double dx = Math.Abs(d.X) < 1e-9 ? 1e18 : C/Math.Abs(d.X), dy = Math.Abs(d.Y) < 1e-9 ? 1e18 : C/Math.Abs(d.Y), tx = dx > 1e17 ? 1e18 : ((i + (si > 0 ? 1 : 0))*C - R - p.X)/d.X, ty = dy > 1e17 ? 1e18 : ((j + (sj > 0 ? 1 : 0))*C - R - p.Y)/d.Y;
-      while (t < far) { if (i < 0 || j < 0 || i >= N || j >= N) return true; double end = Math.Min(far, Math.Min(tx, ty)), low = p.Z + d.Z*(d.Z > 0 ? t : end); int o = j*N + i; if (low < top[o]) foreach (int k in cell[o]) if (box[k].Hi.Z > low && Hit(box[k], p, d, far, out _)) return false; if (d.Z > 0 && low > most) return true; if (tx < ty) { t = tx; tx += dx; i += si; } else { t = ty; ty += dy; j += sj; } }
+      while (t < far) { if (i < 0 || j < 0 || i >= N || j >= N) return true; double end = Math.Min(far, Math.Min(tx, ty)), low = p.Z + d.Z*(d.Z > 0 ? t : end); int o = j*N + i; if (low < top[o]) foreach (int k in cell[o]) if (box[k].Hi.Z > low && !(through && box[k].Glass) && Hit(box[k], p, d, far, out _)) return false; if (d.Z > 0 && low > most) return true; if (tx < ty) { t = tx; tx += dx; i += si; } else { t = ty; ty += dy; j += sj; } }
       return true; }
     public double Top(double x, double y) { double z = 0; foreach (int k in cell[I(y)*N + I(x)]) if (box[k].Hi.Z > z && Hit(box[k], new V3(x, y, 120), -V3.UZ, 130, out double t)) z = Math.Max(z, 120 - t); return z; } // highest thing at this place
     static readonly V3[] way = Ways(56); static V3[] Ways(int n) { var w = new V3[n]; for (int i = 0; i < n; i++) { double z = 1 - 2*(i + 0.5)/n, a = i*2.399963, r = Math.Sqrt(1 - z*z); w[i] = new V3(r*Math.Cos(a), r*Math.Sin(a), z); } return w; }
-    public float Sky(V3 p, V3 n) { double all = 0, seen = 0; foreach (V3 d in way) { double w = d.Dot(n); if (w < 0.06) continue; all += w; if (Free(p, d, 70)) seen += w; } return (float)(seen/all); }
+    public float Sky(V3 p, V3 n) { double all = 0, seen = 0; foreach (V3 d in way) { double w = d.Dot(n); if (w < 0.06) continue; all += w; if (Free(p, d, 70, true)) seen += w; } return (float)(seen/all); }
+    public double Open(V3 p) { double all = 0, seen = 0; foreach (V3 d in way) { if (d.Z < 0.02) continue; all++; if (Free(p, d, 60)) seen++; else if (Free(p, d, 60, true)) seen += 0.4; } return seen/all; } // share of the sky above p that is free
     // smooth edge: eight more lines where the neighbours do not agree
     static readonly double[] jx = { -0.38, 0.12, 0.38, -0.12, 0.30, -0.30, 0.05, -0.05 }, jy = { -0.12, -0.38, 0.12, 0.38, -0.30, 0.30, -0.18, 0.18 };
     public void Sun(int nx, int ny, Func<double, double, V3> at, float[] res) { V3 s = View.SunDir; var raw = new bool[nx*ny]; for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) raw[j*nx + i] = Free(at(i, j), s, 400);

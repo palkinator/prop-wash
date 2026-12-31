@@ -1,11 +1,11 @@
 // Looks for holes in the city: --holes file dump | --holes file count list [quality] [folder] | --holes folder look list [quality] [debug]. Not used while playing.
 // dump: every triangle of the city for the ray test in work/holes/scan. count: all six directions from many places, back faces magenta, nothing at all green, pixels are counted. look: pictures as in the game, or in the test colours.
-// A list has one place per line: name x y z yaw up (metres, degrees).
+// A list has one place per line: name x y z yaw up [roll] (metres, degrees). tests/fpv writes such lists of what a pilot sees on a line.
 namespace Wash {
   using System; using System.Collections.Generic; using System.Globalization; using System.IO; using System.Linq; using System.Reflection; using System.Threading.Tasks; using Godot;
 
   public partial class View {
-    static readonly string[] seeThrough = { "leaf", "leafshade", "grass", "faraway", "mark", "drone", "prop", "ghost", "contact", "streetshade", "bark", "sky" }; // thin on purpose, or not part of the town
+    static readonly string[] seeThrough = { "leaf", "leafshade", "grass", "faraway", "mark", "drone", "prop", "ghost", "contact", "streetshade", "bark", "sky", "spray" }; // thin on purpose, or not part of the town
     string LookName(Material m) { foreach (var l in townLooks) if (l.Value == m) return l.Key; string p = (m as ShaderMaterial)?.Shader?.ResourcePath ?? ""; if (p == "" && m is ShaderMaterial s) foreach (var v in variants) if (v.Value == s.Shader) p = v.Key; return Path.GetFileNameWithoutExtension(p.Split('\n')[0]); }
     static bool Thin(string look) { foreach (var s in seeThrough) if (look == s || look.StartsWith(s + " ") || look.StartsWith(s + "PLAIN") || s == "grass" && look.StartsWith(s)) return true; return false; }
     static IEnumerable<GeometryInstance3D> Under(Node n) { foreach (var c in n.GetChildren()) { if (c is GeometryInstance3D g) yield return g; foreach (var d in Under(c)) yield return d; } }
@@ -33,13 +33,13 @@ namespace Wash {
   }
 
   public partial class Main {
-    static List<(string Name, V3 P, double Yaw, double Up)> Places(string file) { var l = new List<(string, V3, double, double)>(); foreach (string s in File.ReadAllLines(file)) { var a = s.Split(' ', StringSplitOptions.RemoveEmptyEntries); if (a.Length < 6 || a[0].StartsWith('#')) continue; Func<int, double> v = i => double.Parse(a[i], Inv); l.Add((a[0], new V3(v(1), v(2), v(3)), v(4), v(5))); } return l; }
+    static readonly Dictionary<string, double> leans = new Dictionary<string, double>(); static List<(string Name, V3 P, double Yaw, double Up)> Places(string file) { var l = new List<(string, V3, double, double)>(); foreach (string s in File.ReadAllLines(file)) { var a = s.Split(' ', StringSplitOptions.RemoveEmptyEntries); if (a.Length < 6 || a[0].StartsWith('#')) continue; Func<int, double> v = i => double.Parse(a[i], Inv); l.Add((a[0], new V3(v(1), v(2), v(3)), v(4), v(5))); if (a.Length > 6 && !a[6].StartsWith('#')) leans[a[0]] = v(6); } return l; }
     async void Holes(string[] a) {
       testStick = new double[6]; wait = async s => await ToSignal(GetTree().CreateTimer(s), "timeout"); await wait(0.5); if (a.Length > 4 && int.TryParse(a[4], out int q)) S.Quality = q; else S.Quality = 1; Apply(); S.Place = Where.City; Go(Where.City, () => { Drop(); Begin(); }); await Until(() => field.Where == Where.City && !demo, 90); while (!view.SkyDone) await Frames(1); await wait(1.5);
-      dawn = 1; video.Modulate = Colors.White; menu.HideAll(); filming = true; S.Sticks = false; hud.Visible = false; fc.Switch(Mode.Free); camera = Cam.Fpv; S.CamUp = 0; Action<V3, double, double> stand = (p, yaw, up) => { drone.At = new Pose(p, Quat.Rpy(0, -up, yaw)); Remember(true); fc.Mode = Mode.Free; };
+      dawn = 1; video.Modulate = Colors.White; menu.HideAll(); filming = true; S.Sticks = false; hud.Visible = false; fc.Switch(Mode.Free); camera = Cam.Fpv; S.CamUp = 0; double lean = 0; Action<V3, double, double> stand = (p, yaw, up) => { drone.At = new Pose(p, Quat.Rpy(lean, -up, yaw)); Remember(true); fc.Mode = Mode.Free; };
       if (a[2] == "dump") { view.Dump(a[1]); File.WriteAllLines(a[1] + ".movers", field.Movers.Select(m => string.Format(Inv, "{0} {1} {2} {3} {4} {5}", m.Kind, m.Look, m.At.P.X, m.At.P.Y, m.At.P.Z, Fc.Yaw(m.At.R)))); }
       else if (a[2] == "count") await Count(Places(a[3]), a[1], a.Length > 5 ? a[5] : null, stand);
-      else if (a[2] == "look") { Directory.CreateDirectory(a[1]); bool test = a.Contains("debug"); if (test) view.TestColours(); foreach (var (name, p, yaw, up) in Places(a[3])) { stand(p, yaw, up); for (int i = 0; i < 9; i++) { stand(p, yaw, up); Show(0.016, true); hud.Visible = false; await Frames(1); } if (!test) { await Save(a[1] + "/" + name + ".png"); continue; } await ToSignal(RenderingServer.Singleton, "frame_post_draw"); video.Port.GetTexture().GetImage().SavePng(a[1] + "/" + name + ".png"); } }
+      else if (a[2] == "look") { Directory.CreateDirectory(a[1]); bool test = a.Contains("debug"); if (test) view.TestColours(); foreach (var (name, p, yaw, up) in Places(a[3])) { leans.TryGetValue(name, out lean); stand(p, yaw, up); for (int i = 0; i < 9; i++) { stand(p, yaw, up); Show(0.016, true); hud.Visible = false; await Frames(1); } if (!test) { await Save(a[1] + "/" + name + ".png"); continue; } await ToSignal(RenderingServer.Singleton, "frame_post_draw"); video.Port.GetTexture().GetImage().SavePng(a[1] + "/" + name + ".png"); } }
       GD.Print("done"); Leave();
     }
     // six cameras with 90 degrees each look in all directions at once

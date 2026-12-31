@@ -66,8 +66,8 @@ namespace Wash {
       // goods and canopies on the stalls of the market hall, washing over the alley
       for (int i = 0; i < 6; i++) foreach (int k in new[] { -1, 1 }) Fit("stall", new V3(42 + 7 + i*8, k*11, 1.1), k > 0 ? 180 : 0, i*2 + (k + 1)/2, 1, false); foreach (var q in new[] { (-35.0, 11.2), (-28.5, 12.4), (-14.5, 11.6), (-6, 10.8), (0.5, 12.6), (11, 11.0), (16, 12.2) }) Fit("washing", new V3(q.Item1, -72, q.Item2), 0, 1 + rf.Next(255), 1, false);
       // flat roofs: ventilation and aerials
-      foreach (var b in Blocks) { V3 s = b.Hi - b.Lo, m = b.Mid; if (b.Top != Top.Flat || Math.Min(s.X, s.Y) < 10 || Math.Max(Math.Abs(m.X), Math.Abs(m.Y)) > 192 || b.Hi.Z > 70) continue; int n = Math.Min(4, 1 + (int)(s.X*s.Y/330)); for (int i = 0; i < n; i++) { double k = 0.75 + 0.35*rf.NextDouble(), ex = 2.2 + 1.5*k, x = b.Lo.X + ex + rf.NextDouble()*(s.X - 2*ex), y = b.Lo.Y + ex + rf.NextDouble()*(s.Y - 2*ex); Fit("unit", new V3(x, y, b.Hi.Z), 90*rf.Next(4), rf.Next(9), k, false); }
-        if (b.Kind == House.Flats || rf.Next(3) == 0) for (int i = 0; i < 2; i++) Fit("aerial", new V3(b.Lo.X + 2.5 + rf.NextDouble()*(s.X - 5), b.Lo.Y + 2.5 + rf.NextDouble()*(s.Y - 5), b.Hi.Z), 20 + rf.Next(40), 0, 2.4 + 0.8*rf.NextDouble(), false); }
+      foreach (var b in plots) { V3 s = b.Hi - b.Lo, m = b.Mid; if (b.Top != Top.Flat || Math.Min(s.X, s.Y) < 10 || Math.Max(Math.Abs(m.X), Math.Abs(m.Y)) > 192 || b.Hi.Z > 70) continue; int n = Math.Min(4, 1 + (int)(s.X*s.Y/330)); for (int i = 0; i < n; i++) { double k = 0.75 + 0.35*rf.NextDouble(), ex = 2.2 + 1.5*k, x = b.Lo.X + ex + rf.NextDouble()*(s.X - 2*ex), y = b.Lo.Y + ex + rf.NextDouble()*(s.Y - 2*ex); int turn = 90*rf.Next(4), look = rf.Next(9); if (!b.Razed) Fit("unit", new V3(x, y, b.Hi.Z), turn, look, k, false); }
+        if (b.Kind == House.Flats || rf.Next(3) == 0) for (int i = 0; i < 2; i++) { V3 p = new V3(b.Lo.X + 2.5 + rf.NextDouble()*(s.X - 5), b.Lo.Y + 2.5 + rf.NextDouble()*(s.Y - 5), b.Hi.Z); int turn = 20 + rf.Next(40); double tall = 2.4 + 0.8*rf.NextDouble(); if (!b.Razed) Fit("aerial", p, turn, 0, tall, false); } }
     }
   }
 }

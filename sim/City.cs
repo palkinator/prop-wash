@@ -4,14 +4,14 @@ namespace Wash {
 
   public enum House { Old, Flats, Glass, Brick, Hall, Church, Plain } // Old: plastered town house with a gable roof. Flats: panel building. Glass: office tower. Plain: core walls, podiums and the like
   public enum Top { Flat, Gable, None }                               // Flat: with a parapet of 0.8 m. Gable: ridge along the longer side, Ridge metres high. None: something else stands on it
-  public class Block { public House Kind; public Top Top; public V3 Lo, Hi; public double Ridge, Over; public int Look; public V3 Mid { get { return (Lo + Hi)*0.5; } } } // one house or a wing of it, always square to the streets. Over: the gable roof goes on by so much at both ends, into the roof of the next wing. Look: random number for colours and windows
+  public class Block { public House Kind; public Top Top; public V3 Lo, Hi; public double Ridge, Over; public int Look; public bool Razed; public V3 Mid { get { return (Lo + Hi)*0.5; } } } // one house or a wing of it, always square to the streets. Over: the gable roof goes on by so much at both ends, into the roof of the next wing. Look: random number for colours and windows
   public class Board { public Pose At; public double W, H; public int Look; } // billboard, X is where it looks to
   public class Car { public string Kind; public int Look; public Pose At; }   // parked
 
   public partial class City : Place {
     public const double Size = 190, Outer1 = 300, Water = -4, Kerb = 0.15, Road = 5, Street = 8, Canal = -110, Quay = 16; // half sizes: the detailed part, the outer houses; half road, half street with the pavements; the canal along y = Canal, its water 8 m to each side
     public static readonly double[] SX = { -198, -120, -50, 30, 110, 198 }, SY = { -198, -40, 40, 120, 198 };           // middle lines of the streets: along y at these x, along x at these y
-    public readonly List<Block> Blocks = new List<Block>(); public readonly List<Board> Boards = new List<Board>(); public readonly List<Car> Parked = new List<Car>();
+    public readonly List<Block> Blocks = new List<Block>(); readonly List<Block> plots = new List<Block>(); /* also the two houses that made room for the foundry: they still take their dice, so that everything else stays as it was */ public readonly List<Board> Boards = new List<Board>(); public readonly List<Car> Parked = new List<Car>();
     public readonly List<Pose> Lamps = new List<Pose>(); // foot of the street lamp, its arm of 1.6 m points along X, 7 m high
     public readonly List<Gate> Gaps = new List<Gate>();  // openings worth flying through, all of them free; X is one way through, the other is as good
     static double Near1(double[] a, double v) { double d = 1e9; foreach (double s in a) d = Math.Min(d, Math.Abs(v - s)); return d; }
@@ -20,9 +20,11 @@ namespace Wash {
     readonly Random r = new Random(21);
 
     public City() {
-      Where = Where.City; Name = "City"; Home = On(0, 0); HomeYaw = 0; Watch = On(-5, 1.5, 1.7); Near = 290; Far = 400; Edge = 300; Muffle = 0; Load(Open = Course.Town());
-      Houses(); Landmarks(); Waterside(); Viaduct(); Around(); Square(); Kerbside(); Furnish(); Index(); Load(new Course { Where = Where.City }); Load(Open); // the course again, now that the grid is there
+      Where = Where.City; Name = "City"; Base(false); Near = 290; Far = 400; Edge = 300; Muffle = 0; Load(Open = Course.Town());
+      Houses(); Landmarks(); Waterside(); Viaduct(); Around(); Square(); Kerbside(); Foundry(); Furnish(); Index(); Load(new Course { Where = Where.City }); Load(Open); // the course again, now that the grid is there
     }
+    // where the pilot has his pad and stands himself: on the square, or in the west gate of the old foundry
+    public static readonly V3 Mill = new V3(126, -170, 0); public bool AtMill { get; private set; } public void Base(bool mill) { AtMill = mill; HomeYaw = 0; Home = mill ? On(Mill.X, Mill.Y) : On(0, 0); Watch = mill ? On(120.4, -168.6, 1.7) : On(-5, 1.5, 1.7); } public static bool IsMill(V3 start) { return Math.Abs(start.X - Mill.X) < 25 && Math.Abs(start.Y - Mill.Y) < 25; }
     partial void Furnish(); // small things by the scenery: CityThings.cs
 
     // ---------- building blocks ----------
@@ -30,8 +32,8 @@ namespace Wash {
     void Hard(double x0, double x1, double y0, double y1, double z0, double z1, Stuff on = Stuff.Stone) { Solids.Add(Solid.Box(new Pose((x0 + x1)/2, (y0 + y1)/2, (z0 + z1)/2), new V3((x1 - x0)/2, (y1 - y0)/2, (z1 - z0)/2), on)); }      // solid only, somebody draws it
     void Slab(double x0, double x1, double y0, double y1, double z0, double z1, V3 ink, Stuff on = Stuff.Stone) { Put(new V3((x0 + x1)/2, (y0 + y1)/2, (z0 + z1)/2), Quat.Identity, new V3((x1 - x0)/2, (y1 - y0)/2, (z1 - z0)/2), on, ink); } // solid and drawn as it is
     void Gap(string name, double x, double y, double z, double deg, double w, double h) { Gaps.Add(new Gate { At = new Pose(new V3(x, y, z), Quat.Axis(V3.UZ, deg*Math.PI/180)), W = w, H = h, Look = Look.Open, Name = name }); }
-    void Build(House k, double x0, double x1, double y0, double y1, double z0, double z1, Top top = Top.Flat, double ridge = 0, double over = 0) {
-      Blocks.Add(new Block { Kind = k, Over = over, Top = top, Lo = new V3(x0, y0, z0), Hi = new V3(x1, y1, z1), Ridge = ridge, Look = r.Next(1000) }); Hard(x0, x1, y0, y1, z0 < 1 ? -1 : z0, z1); const double t = 0.2, h = 0.8;
+    void Build(House k, double x0, double x1, double y0, double y1, double z0, double z1, Top top = Top.Flat, double ridge = 0, double over = 0, bool razed = false) {
+      var b = new Block { Kind = k, Over = over, Top = top, Lo = new V3(x0, y0, z0), Hi = new V3(x1, y1, z1), Ridge = ridge, Look = r.Next(1000), Razed = razed }; plots.Add(b); if (razed) return; Blocks.Add(b); Hard(x0, x1, y0, y1, z0 < 1 ? -1 : z0, z1); const double t = 0.2, h = 0.8;
       if (top == Top.Flat) { Hard(x0, x1, y0, y0 + t, z1, z1 + h); Hard(x0, x1, y1 - t, y1, z1, z1 + h); Hard(x0, x0 + t, y0, y1, z1, z1 + h); Hard(x1 - t, x1, y0, y1, z1, z1 + h); }
       if (top == Top.Gable) { // two slopes, 0.3 m over the walls, and steps inside so that nobody gets under the roof
         bool alongX = x1 - x0 >= y1 - y0; double w = (alongX ? y1 - y0 : x1 - x0)/2, l = (alongX ? x1 - x0 : y1 - y0)/2 + over, up = ridge - z1, a = Math.Atan2(up, w), half = Math.Sqrt(w*w + up*up)/2 + 0.2; var at = new Pose(new V3((x0 + x1)/2, (y0 + y1)/2, z1), alongX ? Quat.Identity : Quat.Axis(V3.UZ, Math.PI/2));
@@ -53,7 +55,7 @@ namespace Wash {
       const double no = double.NaN; // row by row from the south west; see the plan
       Build(House.Brick, -186, -170, -184, -132, 0, 12, Top.Gable, 17); Build(House.Brick, -164, -150, -184, -132, 0, 12, Top.Gable, 17); Build(House.Brick, -144, -130, -184, -132, 0, 12, Top.Gable, 17); // warehouses, passages of 6 m
       Yard(House.Old, -110, -60, -186, -132, 11, 14, 19, -85, -85, no, no, "Miller's yard"); Build(House.Flats, 42, 54, -184, -132, 0, 36); Build(House.Flats, 64, 76, -184, -132, 0, 36); Build(House.Flats, 86, 98, -184, -132, 0, 36); // canyons of 10 m
-      Build(House.Brick, 122, 186, -184, -152, 0, 9); Build(House.Plain, 164, 184, -146, -134, 0, 6);
+      Build(House.Brick, 122, 186, -184, -152, 0, 9, razed: true); Build(House.Plain, 164, 184, -146, -134, 0, 6, razed: true); // now Works.cs
       Build(House.Flats, -188, -132, -92, -78, 0, 27); Build(House.Flats, -188, -132, -64, -50, 0, 27); Yard(House.Old, -110, -60, -92, -50, 11, 15, 20, -85, -85, no, no, "Baker's yard");
       Build(House.Old, -40, 20, -92, -74.5, 0, 14, Top.Gable, 20); Build(House.Old, -40, 20, -69.5, -50, 0, 14, Top.Gable, 20); Build(House.Old, -22, -18, -74.5, -69.5, 6, 9, Top.Flat); Build(House.Old, 3, 6.5, -74.5, -69.5, 4.6, 7.4, Top.Flat); Gap("Narrow alley", -10, -72, 3.4, 0, 5, 6); // the alley between two rows, bridged twice
       Build(House.Brick, 42, 98, -90, -66, 0, 18); Build(House.Glass, 124, 150, -88, -54, 0, 44); Build(House.Glass, 150, 184, -84, -58, 0, 26);
@@ -82,7 +84,7 @@ namespace Wash {
       const double bx0 = 50, bx1 = 82, by0 = 58, by1 = 80, bh = 3.5; for (int f = 1; f <= 7; f++) { double z = f*bh; Slab(bx0, 63.5, by0, by1, z - 0.25, z, grey); Slab(68.5, bx1, by0, by1, z - 0.25, z, grey); Slab(63.5, 68.5, by0, 66.5, z - 0.25, z, grey); Slab(63.5, 68.5, 71.5, by1, z - 0.25, z, grey); if (f < 7) foreach (double y in new[] { by0 + 0.1, by1 - 0.1 }) foreach (double h in new[] { 0.5, 1.0 }) Pole(new V3(bx0, y, z + h), new V3(bx1, y, z + h), 0.03, Stuff.Metal, yellow); }
       for (int i = 0; i < 5; i++) for (int j = 0; j < 3; j++) { double x = bx0 + 0.3 + i*7.85, y = by0 + 0.3 + j*10.7; if (i == 2 && j == 1) continue; Slab(x - 0.22, x + 0.22, y - 0.22, y + 0.22, 0, 7*bh - 0.25, grey); for (int k = 0; k < 4; k++) Pole(new V3(x + (k%2 - 0.5)*0.3, y + (k/2 - 0.5)*0.3, 7*bh), new V3(x + (k%2 - 0.5)*0.3, y + (k/2 - 0.5)*0.3, 7*bh + 0.9), 0.012, Stuff.Metal, rust); }
       Gap("Building site, second floor", bx0, 63.5, 2*bh + 1.6, 0, 9, 3); Gap("Building site, fifth floor", bx0, 74.7, 5*bh + 1.6, 0, 9, 3); Gaps.Add(new Gate { At = new Pose(new V3(66, 69, 7*bh), Quat.Axis(V3.UY, Math.PI/2)), W = 4.6, H = 4.6, Look = Look.Open, Name = "Lift shaft" });
-      Crane(92, 94, 46, 200, 26); Church(); Pole(new V3(134, -141, 0), new V3(134, -141, 43.5), 1.5, Stuff.Stone, new V3(0.45, 0.24, 0.17)); Scaffold(46, 94, -66, 8);
+      Crane(92, 94, 46, 200, 26); Church(); Scaffold(46, 94, -66, 8);
     }
     void Crane(double x, double y, double h, double deg, double trolley) { // tower crane: mast, jib of 44 m, a steel frame of 3.4 m hanging on it
       const double m = 0.8; for (int k = 0; k < 4; k++) Pole(new V3(x + (k%2*2 - 1)*m, y + (k/2*2 - 1)*m, 0), new V3(x + (k%2*2 - 1)*m, y + (k/2*2 - 1)*m, h), 0.09, Stuff.Metal, yellow); for (int i = 0; i < (int)(h/2); i++) for (int k = 0; k < 4; k++) { double a = i*2, s = i%2 == 0 ? 1 : -1; V3 p = k < 2 ? new V3(-m*s, k == 0 ? -m : m, a) : new V3(k == 2 ? -m : m, -m*s, a), q = k < 2 ? new V3(m*s, p.Y, a + 2) : new V3(p.X, m*s, a + 2); Pole(new V3(x, y, 0) + p, new V3(x, y, 0) + q, 0.045, Stuff.Metal, yellow); }
@@ -122,14 +124,15 @@ namespace Wash {
     }
     void Kerbside() { // lamps and parked cars. Lamps stand 5.7 m from the middle of the street, cars on one side only, 3.9 m from it
       Func<double, double, bool> free = (x, y) => Math.Abs(y - Canal) > Quay + 2 && (Near1(SX, x) > 11 || Near1(SY, y) > 11); int side = 1;
-      foreach (double x in SX) for (double y = -184; y < 190; y += 27, side = -side) if (free(x, y)) Lamp(x + side*5.7, y, side > 0 ? 180 : 0); foreach (double y in SY) if (y != 120) for (double x = -182; x < 190; x += 27, side = -side) if (free(x, y)) Lamp(x, y + side*5.7, side > 0 ? -90 : 90);
+      foreach (double x in SX) for (double y = -184; y < 190; y += 27, side = -side) if (free(x, y)) Lamp(x + side*5.7, y, side > 0 ? 180 : 0); foreach (double y in SY) if (y != 120) for (double x = -182; x < 190; x += 27, side = -side) if (free(x, y)) Lamp(x == 142 && y < -190 ? 146.4 : x, y + side*5.7, side > 0 ? -90 : 90);
       foreach (double x in SX) for (double y = -186; y < 188; y += 6.4) if (Near1(SY, y) > 14 && Math.Abs(y - Canal) > Quay + 3 && r.NextDouble() < 0.42) Park(x - 3.9, y, -90); foreach (double y in SY) if (y != 120) for (double x = -186; x < 188; x += 6.4) if (Near1(SX, x) > 14 && r.NextDouble() < 0.42) Park(x, y + 3.9, 180);
     }
     void Lamp(double x, double y, double deg) { var at = new Pose(On(x, y), Quat.Axis(V3.UZ, deg*Math.PI/180)); Lamps.Add(at); Solids.Add(Solid.Rod(at.P, at*new V3(0, 0, 7), 0.07, Stuff.Metal)); Solids.Add(Solid.Rod(at*new V3(0, 0, 7), at*new V3(1.6, 0, 7.15), 0.05, Stuff.Metal)); }
-    void Park(double x, double y, double deg) { string k = r.NextDouble() < 0.14 ? "van" : "car"; var at = new Pose(new V3(x + (r.NextDouble() - 0.5)*0.2, y + (r.NextDouble() - 0.5)*0.2, 0), Quat.Axis(V3.UZ, deg*Math.PI/180 + (r.NextDouble() - 0.5)*0.03)); int look = r.Next(1000); if (Math.Abs(y) < 5) return; /* the line y = 0 stays free */ Parked.Add(new Car { Kind = k, Look = look, At = at }); foreach (var s in Vehicles.Make(k, 0).Parts) Solids.Add(Solid.Box(at*s.At, s.Half, s.On)); }
+    void Park(double x, double y, double deg) { string k = r.NextDouble() < 0.14 ? "van" : "car"; var at = new Pose(new V3(x + (r.NextDouble() - 0.5)*0.2, y + (r.NextDouble() - 0.5)*0.2, 0), Quat.Axis(V3.UZ, deg*Math.PI/180 + (r.NextDouble() - 0.5)*0.03)); int look = r.Next(1000); if (Math.Abs(y) < 5 || x > 190 && y > -176 && y < -163) return; /* the line y = 0 and the gate of the foundry stay free */ Parked.Add(new Car { Kind = k, Look = look, At = at }); foreach (var s in Vehicles.Make(k, 0).Parts) Solids.Add(Solid.Box(at*s.At, s.Half, s.On)); }
   }
 
   public static class Vehicles { // sizes of everything on wheels, for the collisions; the picture has the same
+    public static bool Known(string kind) { return kind is "car" or "van" or "truck" or "bus" or "coach"; }
     public static Mover Make(string kind, int look) {
       var m = new Mover { Kind = kind, Look = look }; switch (kind) {
         case "car": return m.Box(0, 0, 0.58, 2.15, 0.88, 0.34).Box(-0.25, 0, 1.18, 1.15, 0.72, 0.27);

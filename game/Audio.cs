@@ -26,15 +26,16 @@ namespace Wash {
     double Gain { get { double v = Math.Clamp(Volume, 0, 1); return Mute || !(v > 0) ? 0 : v*v; } } // squared, because loudness is heard roughly logarithmically
     // dt = 0, a paused tree or no call for a quarter of a second: the drone falls silent, single sounds still play
     public void Sync(SoundState s, double dt) { synth?.Set(s, GetTree().Paused ? 0 : dt); }
+    public Action<string, double> Heard;                 // every single sound except for the clicks of the menu, also when it is muted: for the film of the flight
     public void Play(string name, double strength = 1) {
-      var y = synth; if (y == null || name == null || Gain <= 0) return;
+      if (name == null) return;
       ulong now = Time.GetTicksMsec(), t, gap = name == "warn" ? 1200u : name == "leaves" ? 250u : name == "hit" || name == "strike" ? 80u : 40u; if (last.TryGetValue(name, out t) && now - t < gap) return; last[name] = now; // no machine-gun effect
-      y.Play(name, strength);
+      if (name != "click") Heard?.Invoke(name, strength); var y = synth; if (y != null && Gain > 0) y.Play(name, strength);
     }
   }
 
   public sealed class Synth {
-    public const int Block = 64; public static readonly string[] Names = { "hit", "strike", "leaves", "gate", "arm", "land", "crash", "warn", "click", "count", "go", "lap", "miss", "step", "done", "fail", "pop", "trick", "photo", "drop", "bonus", "tick", "splash" };
+    public const int Block = 64; public static readonly string[] Names = { "hit", "strike", "leaves", "gate", "arm", "land", "crash", "warn", "click", "count", "go", "lap", "miss", "step", "done", "fail", "pop", "trick", "photo", "drop", "bonus", "tick", "splash", "zap" };
     public readonly int Rate; readonly double T; readonly Dictionary<string, float[]> bank = new Dictionary<string, float[]>();
     public Synth(int rate) { Rate = rate; T = Block/(double)rate; var x = new float[Names.Length][]; System.Threading.Tasks.Parallel.For(0, x.Length, i => x[i] = Make(Names[i], rate)); for (int i = 0; i < x.Length; i++) bank[Names[i]] = x[i]; for (int i = 0; i < 4; i++) turn[i] = i*0.31*N; }
 
@@ -186,6 +187,7 @@ namespace Wash {
         case "drop": x = New(0.22, rate); Beep(x, rate, 0, 0.07, 880, 0.8, 0.05); Beep(x, rate, 0.06, 0.12, 587, 0.8, 0.06); return End(x, rate, 0.12);
         case "bonus": x = New(0.24, rate); Beep(x, rate, 0, 0.07, 988, 0.7, 0.04); Beep(x, rate, 0.06, 0.14, 1319, 0.7, 0.05); return End(x, rate, 0.08);
         case "tick": x = New(0.08, rate); Tone(x, rate, 0, 1760, 0.010, 1); return End(x, rate, 0.12);
+        case "zap": x = New(0.42, rate); for (int i = 0; i < 9; i++) Noise(x, rate, 0.004 + i*0.017 + 0.007*(i*i%3), 0.004 + 0.002*(i%3), 1400, 9000, 0.9 - 0.08*i, 61 + i); Tone(x, rate, 0, 100, 0.07, 0.35); Beep(x, rate, 0.12, 0.16, 1319, 0.45, 0.05); return End(x, rate, 0.24); // a discharge that breaks off
         case "splash": x = New(1.1, rate); Noise(x, rate, 0, 0.05, 250, 3500, 1, 54); Noise(x, rate, 0.08, 0.16, 400, 2600, 0.6, 55); Tone(x, rate, 0, 70, 0.06, 0.8); return End(x, rate, 0.60);
         case "warn": x = New(0.46, rate); Beep(x, rate, 0, 0.13, 1175, 1, 0.10); Beep(x, rate, 0.19, 0.17, 1175, 1, 0.10); return End(x, rate, 0.17); // between the tones of a hovering drone, so it is heard without being loud
       }

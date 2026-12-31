@@ -78,9 +78,11 @@ namespace Wash {
       T("market", "Market hall", "In at one door and out at the other, back along the street.", 1, 2, 199, 40, 54, 73, 1.04, Course.Market),
       T("canal", "Under the bridges", "Low over the water, back along the promenade.", 2, 2, 273, 54, 74, 101, 1, Course.Bridges),
       T("yards", "Yards and arches", "Four archways, two yards and the streets between them.", 3, 2, 287, 50, 71, 102, 1.04, Course.Yards),
+      T("foundry", "The old foundry", "Through the halls at the height of the doors, out through the yard.", 3, 2, 245, 51, 69, 94, 1.14, Course.Foundry),
       T("site", "Building site", "Two floors, the frame on the crane and down the lift shaft.", 4, 2, 293, 59, 86, 125, 1.25, Course.Site),
       T("roofs", "Over the roofs", "Under both billboards and down between the glass towers.", 4, 2, 532, 101, 148, 217, 1.22, Course.Roofs),
       T("tour", "Grand tour", "Hall, towers, canal and the narrow alley in one lap.", 5, 2, 553, 93, 136, 199, 1.10, Course.Tour),
+      T("smelter", "Down the chimney", "Gallery, roof hole, chimney, flue and stairs of the old foundry in one go.", 5, 1, 453, 51, 74, 108, 1.28, Course.Smelter),
     };
     static CourseInfo T(string id, string name, string text, int level, int laps, double length, double gold, double silver, double bronze, double slow, Func<Course> make) { var c = C(id, name, text, level, laps, length, gold, silver, bronze, make); c.Where = Where.City; c.Slow = slow; return c; } // in the city; slow: see CourseInfo
     public static CourseInfo Find(string id) { return All.Find(c => c.Id == id); }

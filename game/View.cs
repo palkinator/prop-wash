@@ -62,6 +62,7 @@ namespace Wash {
       using var f = File.Create(file); using var z = new BrotliStream(f, CompressionLevel.SmallestSize); z.Write(apart);
     }
 
+    public Pose Lookout { get { var t = cam.GlobalTransform; Func<Vector3, V3> v = q => new V3(q.X, -q.Z, q.Y); return new Pose(v(t.Origin), Quat.LookZ(v(t.Basis.Y), v(-t.Basis.Z))); } } // where the camera is and how it looks: X ahead, Z up
     public Vector2 Where(V3 p) { var g = G(p); return cam.IsPositionBehind(g) ? new Vector2(-1, -1) : cam.UnprojectPosition(g)/GetViewport().GetVisibleRect().Size; } // 0..1 across the picture
 
     void ApplyQuality() {
@@ -81,7 +82,7 @@ namespace Wash {
       Aim(s, dt); double tan = Math.Tan(shot.Fov*Math.PI/360); var view = GetViewport().GetVisibleRect().Size; double zoom = Math.Max(1, Math.Tan(60*Math.PI/180)/tan*view.X/1600), aspect = view.X/Math.Max(1, view.Y); if (zoom < 2) zoom = 1 + (zoom - 1)*(zoom - 1); // the larger picture for the lens (Video.cs) needs hardly more detail
       cam.Transform = shot.At; cam.Fov = (float)shot.Fov;
       V3 eye = shot.Eye, body = s.Camera == Cam.Fpv || s.Free ? s.Eye.P : s.Drone.P, mid = V3.Lerp(eye, body, Math.Clamp((zoom - 1.6)/1.5, 0, 1)); // through the telephoto lens the detailed grass is wanted where the drone is
-      double wind = new V3(s.Wind.X, s.Wind.Y, 0).Len; V3 w = wind > 0.05 ? s.Wind/wind : V3.UX; double push = 0; for (int i = 0; i < 4; i++) push += s.Push[i]; double down = Math.Clamp(s.Drone.Z.Z, 0, 1)*Math.Clamp(push/7, 0, 1.6)*Math.Exp(-Math.Max(0, s.Ground)/1.6); if (s.Free) down = 0;
+      double wind = new V3(s.Wind.X, s.Wind.Y, 0).Len; V3 w = wind > 0.05 ? s.Wind/wind : V3.UX; double push = 0; for (int i = 0; i < 4; i++) push += s.Push[i]; double down = Math.Clamp(s.Drone.Z.Z, 0, 1)*Math.Clamp(push/7, 0, 1.6)*Math.Exp(-Math.Max(0, s.Ground)/1.6); if (s.Free || s.Bare) down = 0;
       RenderingServer.GlobalShaderParameterSet("wash_wind", new Vector4((float)w.X, (float)-w.Y, (float)wind, 0)); RenderingServer.GlobalShaderParameterSet("wash_drift", new Vector4((float)drift.X, (float)-drift.Y, (float)(clock%3600), 0)); var d = G(body); RenderingServer.GlobalShaderParameterSet("wash_drone", new Vector4(d.X, d.Y, d.Z, (float)Math.Min(1, down)));
       double near = Math.Min(zoom, 370/flatTo); /* real trees stand only as far as 455 m from the pad; further out there are none to take the place of the flat ones */ var e = G(mid); RenderingServer.GlobalShaderParameterSet("wash_eye", new Vector4(e.X, e.Y, e.Z, (float)near)); RenderingServer.GlobalShaderParameterSet("wash_far", new Vector4((float)(shadeTo*0.8), (float)shadeTo, (float)flatFrom, (float)flatTo)); RenderingServer.GlobalShaderParameterSet("wash_px", (float)(2*tan/view.X));
       MoveGrass(mid); PickTrees(shot.At, shot.Fov*Math.PI/180, aspect, near); ShowDrone(s, dt); if (town) ShowTown(s, dt); else ShowThings(s, dt); ShowCourse(); ShowGuide(s, dt, tan); ShowStreet(s, dt); ShowPlay(s, dt);
@@ -93,8 +94,8 @@ namespace Wash {
     public static readonly V3 Lens = new V3(0.066, 0, 0.019); // of the FPV camera, in the frame of the drone
     static Shot From(V3 eye, V3 fwd, V3 up, double fov) { V3 b = -fwd.Unit, r = up.Cross(b).Unit, u = b.Cross(r); return new Shot { Eye = eye, Fov = fov, At = new Transform3D(new Basis(G(r), G(u), G(b)), G(eye)) }; }
     void Aim(ViewState s, double dt) {
-      bool cut = s.Camera != last; last = s.Camera;
-      if (s.Free) shot = From(s.Eye.P, s.Eye.X, s.Eye.Z, Math.Clamp(s.Fov, 20, 165)); // the free camera is no drone: it looks from exactly where it is
+      bool cut = s.Camera != last || s.Cut; last = s.Camera;
+      if (s.Free || s.Camera == Cam.Set) shot = From(s.Eye.P, s.Eye.X, s.Eye.Z, Math.Clamp(s.Fov, 20, 165)); // the free camera is no drone: it looks from exactly where it is
       else if (s.Camera == Cam.Fpv) { double a = s.CamUp*Math.PI/180; V3 f = new V3(Math.Cos(a), 0, Math.Sin(a)), u = new V3(-Math.Sin(a), 0, Math.Cos(a)); shot = From(s.Eye*Lens, s.Eye.R*f, s.Eye.R*u, Math.Clamp(s.Fov, 20, 165)); }
       else if (s.Camera == Cam.Chase) Follow(s, dt, cut); else Watching(s, dt, cut);
     }

@@ -51,7 +51,7 @@ namespace Wash {
     void MakeDrone() { MakeMates(); }
     void BuildDrone() { foreach (Mat m in new[] { Mat.Wood, Mat.Straw, Mat.Tin, Mat.Roll }) DroneSkin(m); craft = new Craft(); AddChild(craft.Node); }
     void ShowDrone(ViewState s, double dt) {
-      craft.Wear(Math.Clamp(s.Model, 0, Models.All.Count - 1), Math.Max(0, s.Paint), !craft.Dressed); if (craft.Node.Visible == s.Free) craft.Node.Visible = !s.Free; if (s.Free) return;
+      craft.Wear(Math.Clamp(s.Model, 0, Models.All.Count - 1), Math.Max(0, s.Paint), !craft.Dressed); bool gone = s.Free || s.Bare; if (craft.Node.Visible == gone) craft.Node.Visible = !gone; if (gone) return;
       bool lens = s.Camera == Cam.Fpv; craft.Node.Transform = G(lens ? s.Eye : s.Drone); craft.Show(lens, s.CamUp, s.Rpm, s.Prop, dt); // from its own camera one sees the frame where it was when the picture was taken
     }
 

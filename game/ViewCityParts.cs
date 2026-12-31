@@ -1,4 +1,4 @@
-// Everything solid in the city that is no house, from City.Beams, and the hall, the belfry and the chimney, which have only solids: concrete, cut stone, brick, steel, planks. Large flat things go into Faces, thin ones into trims.
+// Everything solid in the city that is no house, from City.Beams, and the hall and the belfry, which have only solids (the foundry is in ViewWorks.cs): concrete, cut stone, brick, steel, planks. Large flat things go into Faces, thin ones into trims.
 namespace Wash {
   using System; using System.Collections.Generic; using Godot;
 
@@ -7,7 +7,7 @@ namespace Wash {
     static bool Near(V3 a, V3 b) { return Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y) + Math.Abs(a.Z - b.Z) < 0.03; }
     void Parts() {
       int n = 0; foreach (var b in Town.Beams) { n++; if (b.Round) Bar(b); else Lump(b, Dice(n, 4)); }
-      Quays(); Railway(); Hall(); Belfry(); Stack(new V3(134, -141, 0), 1.5, 43.5); MatOf(Trim(M.Home), M.Home);
+      Quays(); Railway(); Hall(); Belfry(); Foundry(); MatOf(Trim(M.Home), M.Home);
       { var s = Trim(new V3(138, -18, 80)); s.Ink(0.86, 0.85, 0.80); s.In(new Pose(138, -18, 80.004), () => { s.Lathe(48, false, 5.6, 0, 5.6, 0.006, 5.2, 0.006, 5.2, 0); foreach (int k in new[] { -1, 1 }) s.Box(new V3(0, k*1.3, 0.003), new V3(2.1, 0.28, 0.003), 0); s.Box(new V3(0, 0, 0.003), new V3(0.28, 1.1, 0.003), 0); }); } // landing place on the tower
     }
     void Bar(Beam b) {
@@ -60,11 +60,6 @@ namespace Wash {
       V3 ink = InkOf(House.Church, 0), o = new V3(-10, -137, 0); faces.Rect("town 2", new V3(-14, -141, 25), V3.UX, V3.UY, 8, 8, new V3(0.6, 0.58, 0.54), 0.5, default, new Vector4(1, 0, 0, 0)); foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) { faces.Box("town 3", new Pose(o + new V3(a*3.4, b*3.4, 27.75), Quat.Identity), new V3(0.6, 0.6, 2.75), ink, 0.4, 48); var s = Trim(o); s.Ink(ink*0.95); s.Box(o + new V3(a*3.4, b*3.4, 25.2), new V3(0.72, 0.72, 0.2), 0.03); s.Box(o + new V3(a*3.4, b*3.4, 30.3), new V3(0.72, 0.72, 0.2), 0.03); }
       faces.Box("town 3", new Pose(o + V3.UZ*30.85, Quat.Identity), new V3(4.3, 4.3, 0.35), ink, 0.6); var top = o + V3.UZ*31.2; double w = 4.0, h = 16.6, l = Math.Sqrt(w*w + h*h); for (int f = 0; f < 4; f++) { V3 n = new V3(Math.Round(Math.Cos(f*Math.PI/2)), Math.Round(Math.Sin(f*Math.PI/2)), 0), x = V3.UZ.Cross(n), y = (V3.UZ*h - n*w)/l; faces.Poly("town 4", top + n*w - x*w, x, y, patina, 0.2 + 0.2*f, default, default, 0, 0, 0.5, 0, 0, 2*w, 0, w, l); }
       var t = Trim(o); t.Ink(0.80, 0.62, 0.22, Mat.Metal); t.Rod(o + V3.UZ*47, o + V3.UZ*49.5, 0.05, 8); t.Ball(o + V3.UZ*47.9, 0.28, 14); t.Ink(0.45, 0.44, 0.42); foreach (int k in new[] { -1, 1 }) { t.Rod(o + new V3(k*3.4, -2.8, 26.05), o + new V3(k*3.4, 2.8, 26.05), 0.03, 6); t.Rod(o + new V3(-2.8, k*3.4, 26.05), o + new V3(2.8, k*3.4, 26.05), 0.03, 6); }
-    }
-    // tall brick chimney, sixteen flat sides, black at the top
-    void Stack(V3 p, double r, double h) {
-      const int m = 16; double w = 2*r*Math.Tan(Math.PI/m); for (int i = 0; i < m; i++) { double a = 2*Math.PI*i/m; V3 n = new V3(Math.Cos(a), Math.Sin(a), 0), x = V3.UZ.Cross(n); faces.Rect("town 6", p + n*r - x*(w/2), x, V3.UZ, w, h, new V3(0.50, 0.29, 0.21), 0.5, default, new Vector4(0, 0, 1, (float)h), i*w, 0, 1); }
-      var s = Trim(p); s.In(new Pose(p, Quat.Identity), () => { s.Ink(0.30, 0.20, 0.16); s.Lathe(32, false, r + 0.02, h - 1.6, r + 0.14, h - 1.5, r + 0.14, h - 1.1, r + 0.02, h - 1.0); s.Lathe(32, false, r, h - 0.4, r + 0.18, h - 0.3, r + 0.18, h, r - 0.35, h, r - 0.35, h - 2); s.Ink(0.02, 0.02, 0.02); s.Lathe(24, false, r - 0.35, h - 0.6, 0, h - 0.6); s.Ink(0.24, 0.23, 0.22, Mat.Metal); for (double z = 6; z < h - 3; z += 6) s.Lathe(32, false, r + 0.01, z, r + 0.035, z + 0.01, r + 0.035, z + 0.10, r + 0.01, z + 0.11); for (double z = 2.5; z < h; z += 0.33) s.Rod(new V3(-0.2, r + 0.14, z), new V3(0.2, r + 0.14, z), 0.012, 4); });
     }
   }
 }

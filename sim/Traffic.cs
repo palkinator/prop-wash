@@ -18,7 +18,8 @@ namespace Wash {
     static double UnitBend() { double a = 0, x = 0; const int n = 4000; for (int i = 0; i < n; i++) { double k = Curve((i + 0.5)/n)/n; x += Math.Cos(a + k/2)/n; a += k; } return x; } // how far a bend of length 1 reaches along the first street
 
     // 0 red, 1 green, 2 amber, 3 amber blinking (no traffic); n as in the Look of the fitting "light"
-    public int Signal(int n) { if (!Traffic || drivers.Count == 0) return 3; int k = n >> 2, d = n & 3; return owner[k] != d ? 0 : amber[k] > 0 && today - amber[k] > 2.2 ? 0 : amber[k] > 0 ? 2 : 1; }
+    public int Lamp(int k) { return !Traffic || drivers.Count == 0 ? 12 : owner[k] | (amber[k] > 0 ? today - amber[k] > 2.2 ? 0 : 8 : 4); } public byte[] Shown; // for a film: which direction of crossing k moves and, four times that, its colour. Shown: the lights of a film instead of the real ones
+    public int Signal(int n) { if (Shown != null) { int v = Shown[n >> 2]; return v >> 2 == 3 ? 3 : (v & 3) == (n & 3) ? v >> 2 : 0; } if (!Traffic || drivers.Count == 0) return 3; int k = n >> 2, d = n & 3; return owner[k] != d ? 0 : amber[k] > 0 && today - amber[k] > 2.2 ? 0 : amber[k] > 0 ? 2 : 1; }
 
     protected override void Park() { foreach (var d in drivers) Movers.Remove(d.M); foreach (var m in coaches) Movers.Remove(m); drivers.Clear(); coaches.Clear(); onTrack = false; }
 

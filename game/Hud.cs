@@ -23,20 +23,20 @@ namespace Wash {
     }
     HudPane Add(Action<Pen> paint, double every) { var p = new HudPane { Paint = paint, Every = every }; AddChild(p); return p; }
 
-    (Cam, bool, Mode, bool, Challenge, bool, bool) look; int warnKey = -1, countKey = -1; double cueKey; string noteShown; double wash, weak;
+    (Cam, bool, Mode, bool, bool, Challenge, bool, bool) look; int warnKey = -1, countKey = -1; double cueKey; string noteShown; double wash, weak;
     public void Sync(HudState state, double dt) {
       if (state == null || warn == null) return; long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); st = state;
-      Vector2 now = GetViewportRect().Size; var l = (st.Camera, st.Sticks, st.Mode, st.Hold, st.Task, st.Watching, st.Pad); if (now != size || !l.Equals(look)) { size = now; look = l; noteShown = null; Layout(); }
+      Vector2 now = GetViewportRect().Size; var l = (st.Camera, st.Sticks, st.Mode, st.Hold, st.Direct, st.Task, st.Watching, st.Pad); if (now != size || !l.Equals(look)) { size = now; look = l; noteShown = null; Layout(); }
       wash = st.Dirty > 0.3 && !st.Landed ? 0.7 : Math.Max(0, wash - dt); weak = st.OutOfRange ? 0 : st.Signal < 0.3 ? 1 : st.Signal > 0.4 ? 0 : weak; // both hold on a little, so that the words don't flicker
-      int key = (st.Crashed ? 1 : 0) | (st.Recentre ? 2 : 0) | (st.OutOfRange ? 4 : 0) | (weak > 0 ? 8 : 0) | (st.Empty ? 16 : 0) | (st.LowBattery ? 32 : 0) | (st.Off ? 64 : 0) | (st.Mouse ? 128 : 0) | (st.Pad ? 1 << 20 : 0) | (st.CanFlip ? 1 << 21 : 0) | (st.Flipping ? 1 << 22 : 0) | Math.Clamp(st.Broken, 0, 4) << 8 | (st.Task == null ? 0 : st.Task.Stage == Stage.Done ? 3 : st.Task.Stage == Stage.Count ? 2 : 1) << 12; if (key != warnKey) { warnKey = key; Warnings(); warn.QueueRedraw(); }
-      SyncGame(dt); bool stands = st.Landed && !st.Crashed && !st.Off && !st.Recentre && !Loose; string n = !string.IsNullOrEmpty(st.Note) ? st.Note : stands && (st.Task == null || Race != null && st.Task.Stage == Stage.Fly && st.Task.Time > 1.2) ? TakeOff() : ""; if (n != noteShown) { noteShown = n; note.QueueRedraw(); } // how to take off: in a game it stands in the place of the hint, see PaintGame
+      int key = (st.Crashed ? 1 : 0) | (st.Recentre ? 2 : 0) | (st.OutOfRange ? 4 : 0) | (weak > 0 ? 8 : 0) | (st.Empty ? 16 : 0) | (st.LowBattery ? 32 : 0) | (st.Off ? 64 : 0) | (st.Mouse ? 128 : 0) | (st.Pad ? 1 << 20 : 0) | (st.CanFlip ? 1 << 21 : 0) | (st.Flipping ? 1 << 22 : 0) | (st.Replay ? 1 << 23 : 0) | Math.Clamp(st.Broken, 0, 4) << 8 | (st.Task == null ? 0 : st.Task.Stage == Stage.Done ? 3 : st.Task.Stage == Stage.Count ? 2 : 1) << 12; if (key != warnKey) { warnKey = key; Warnings(); warn.QueueRedraw(); }
+      SyncGame(dt); bool stands = st.Landed && !st.Replay && !st.Crashed && !st.Off && !st.Recentre && !Loose; string n = !string.IsNullOrEmpty(st.Note) ? st.Note : st.Take && !st.Recentre ? st.Landed ? "Left stick all the way down first, then raise it." : "Move the left stick to the throttle mark to take over." : stands && (st.Task == null || Race != null && st.Task.Stage == Stage.Fly && st.Task.Time > 1.2) ? TakeOff() : ""; if (n != noteShown) { noteShown = n; note.QueueRedraw(); } // how to take off: in a game it stands in the place of the hint, see PaintGame
       int c = CountNow(); if (c != countKey) { countKey = c; count.Visible = c != 0; count.QueueRedraw(); } double cue = 0; if (st.Task != null && Lesson != null) for (int i = 0; i < 6; i++) cue = cue*7 + Wanted(i) + 2; if (cue != cueKey) { cueKey = cue; strip.QueueRedraw(); }
       MoveAim();
       foreach (var p in new ReadOnlySpan<HudPane>(ticking ??= new[] { horizon, osd, fast, panel, marks, figures, task, race, clocks, loose, play, chain })) p.Tick(dt);
       own += System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalSeconds;
     }
     HudPane[] ticking; bool Strip { get { return st.Sticks || Lesson != null; } } // in a lesson the picture of the cap says what to do, so it is always there
-    string TakeOff() { return st.Hold ? (st.Mouse ? "Lift the cap and hold it up until the throttle passes the hover mark." : "Hold Page Up until the throttle passes the hover mark.") : st.Mouse ? "Lift the cap to take off." : "Hold Page Up to take off."; }
+    string TakeOff() { return st.Direct ? "Raise the left stick past the hover mark to take off." : st.Hold ? (st.Mouse ? "Lift the cap and hold it up until the throttle passes the hover mark." : "Hold Page Up until the throttle passes the hover mark.") : st.Mouse ? "Lift the cap to take off." : "Hold Page Up to take off."; }
 
     void Layout() {
       s = Mathf.Max(0.4f, Mathf.Min(size.X/1280, size.Y/720)); w = size.X/s; h = size.Y/s; float ow = Mathf.Min(w, 2*h); left = (w - ow)/2 + M + 4; right = (w + ow)/2 - M - 4; // very wide windows: the figures stay in sight
@@ -105,7 +105,7 @@ namespace Wash {
     // ---------- warnings and notes ----------
     readonly List<(string Text, Color C, string Hint, string Hint2)> list = new List<(string, Color, string, string)>();
     void Warnings() {
-      string air = st.Mouse ? "Space or button 3" : "Space", pad = st.Mouse ? "R or button 4" : "R", back = Race != null ? ": the race from the start" : Game != null ? ": the game from the start" : Lesson != null ? ": the lesson from the start" : ": back to the pad"; list.Clear(); if (st.Task != null && st.Task.Stage == Stage.Done) return; bool fly = st.Task == null || st.Task.Stage == Stage.Fly && !st.Watching;
+      string air = st.Mouse ? "Space or button 3" : "Space", pad = st.Mouse ? "R or button 4" : "R", back = Race != null ? ": the race from the start" : Game != null ? ": the game from the start" : Lesson != null ? ": the lesson from the start" : ": back to the pad"; list.Clear(); if (st.Replay) { if (st.Crashed) list.Add((st.Flipping ? "TURTLE MODE" : "CRASHED", st.Flipping ? Ui.Amber : Ui.Red, null, null)); else if (st.Off) list.Add(("MOTORS OFF", Ui.Amber, null, null)); else if (st.Empty || st.LowBattery) list.Add((st.Empty ? "LAND NOW" : "LOW BATTERY", st.Empty ? Ui.Red : Ui.Amber, null, null)); return; } if (st.Task != null && st.Task.Stage == Stage.Done) return; bool fly = st.Task == null || st.Task.Stage == Stage.Fly && !st.Watching;
       if (st.Crashed && fly && st.Flipping) list.Add(("TURTLE MODE", Ui.Amber, "Two motors run backwards. Keep the cap tilted until it falls over.", null));
       else if (st.Crashed && fly && st.CanFlip) list.Add(("CRASHED", Ui.Red, "Tilt the cap to any side: turn it over, turtle mode", air + (st.Task == null ? ": back in the air here     " : ": back in the air     ") + pad + back));
       else if (st.Crashed) list.Add(("CRASHED", Ui.Red, !fly ? pad + back : air + (st.Task == null ? ": back in the air here" : ": back in the air, the clock goes on"), !fly ? null : pad + back + (st.Task == null ? " with a new battery" : "")));

@@ -6,7 +6,7 @@ namespace Wash {
   public struct Touch { public V3 N; public double D; public Stuff On; } // N: away from the surface, D: distance, negative inside
 
   public class Solid { // capsule from A to B, or a box
-    public bool IsBox; public V3 A, B, Half; public double R; public Pose At; public Stuff On; public V3 Lo, Hi;
+    public bool IsBox, Glass; /* Glass: lets the light of the sky through */ public V3 A, B, Half; public double R; public Pose At; public Stuff On; public V3 Lo, Hi;
     public static Solid Rod(V3 a, V3 b, double r, Stuff on) { V3 e = new V3(r, r, r); return new Solid { A = a, B = b, R = r, On = on, Lo = V3.Min(a, b) - e, Hi = V3.Max(a, b) + e }; }
     public static Solid Box(Pose at, V3 half, Stuff on) {
       V3 x = at.X*half.X, y = at.Y*half.Y, z = at.Z*half.Z, e = new V3(Math.Abs(x.X) + Math.Abs(y.X) + Math.Abs(z.X), Math.Abs(x.Y) + Math.Abs(y.Y) + Math.Abs(z.Y), Math.Abs(x.Z) + Math.Abs(y.Z) + Math.Abs(z.Z));
@@ -45,6 +45,16 @@ namespace Wash {
     public double Clear(V3 p) { double d = p.Z - Ground(p.X, p.Y); V3 n; foreach (var s in SolidsAt(p)) d = Math.Min(d, s.Dist(p, out n)); foreach (var m in Movers) if ((m.At.P - p).Len < m.Reach + 0.6) { V3 q = m.At.Inv*p; foreach (var s in m.Parts) d = Math.Min(d, s.Dist(q, out n)); } return d; } // exact only up to half a metre
     // is the straight line between two points free, for the radio picture: metres of wood and leaves in the way
     public double Blocked(V3 a, V3 b) { double sum = 0, l = (b - a).Len; int n = (int)Math.Min(120, l/1.5) + 1; V3 q; for (int i = 1; i < n; i++) { V3 p = V3.Lerp(a, b, i/(double)n); double w = l/n; if (p.Z < Ground(p.X, p.Y)) { sum += 4*w; continue; } foreach (var s in SolidsAt(p)) if (s.Dist(p, out q) < 0) { sum += 2*w; break; } foreach (var g in GreenAt(p)) if ((p - g.P).Len2 < g.R*g.R) { sum += w*g.Thick; break; } } return sum; }
+
+    // how far one can see from a in direction d (length 1): metres to the first solid thing, bush or the ground, or 'most'. Exact for boxes and rods; what drives is left out
+    public double Ray(V3 a, V3 d, double most, bool leaves = true) {
+      double best = most; int x = int.MinValue, y = 0; for (double t = 0; ; t += 1.5) { double s = Math.Min(t, best); V3 p = a + d*s; if (t > 0 && p.Z < Ground(p.X, p.Y)) { best = Math.Min(best, Math.Max(0, s - 0.75)); } int cx = C(p.X), cy = C(p.Y); if (cx != x || cy != y) { x = cx; y = cy; foreach (var o in SolidsAt(p)) best = Math.Min(best, Enter(o, a, d, best)); if (leaves) foreach (var g in GreenAt(p)) { V3 q = a - g.P; double b = q.Dot(d), c = q.Len2 - g.R*g.R*0.8, k = b*b - c; if (k > 0 && -b + Math.Sqrt(k) > 0) best = Math.Min(best, Math.Max(0, -b - Math.Sqrt(k))); } } if (t >= best) return best; } }
+    static double Enter(Solid o, V3 a, V3 d, double most) {
+      double t0 = 0, t1 = most; for (int i = 0; i < 3; i++) if (!Slab(a[i] - (o.Lo[i] + o.Hi[i])/2, d[i], (o.Hi[i] - o.Lo[i])/2, ref t0, ref t1)) return most; if (!o.IsBox) { // rod: the nearest approach of the two lines
+        V3 u = o.B - o.A, w = a - o.A; double uu = u.Len2, ud = u.Dot(d), uw = u.Dot(w), dw = d.Dot(w), k = uu - ud*ud, t = k < 1e-9 ? t0 : Math.Clamp((ud*uw - uu*dw)/k, 0, most), s = uu < 1e-12 ? 0 : Math.Clamp((uw + ud*t)/uu, 0, 1); t = Math.Clamp(ud*s - dw, 0, most); return (w + d*t - u*s).Len2 < o.R*o.R ? Math.Max(0, t - o.R) : most; }
+      V3 p = At_(o, a - o.At.P), v = At_(o, d); t0 = 0; t1 = most; for (int i = 0; i < 3; i++) if (!Slab(p[i], v[i], o.Half[i], ref t0, ref t1)) return most; return t0; }
+    static V3 At_(Solid o, V3 v) { return o.At.R.Inv*v; } static bool Slab(double p, double v, double h, ref double t0, ref double t1) { if (Math.Abs(v) < 1e-12) return Math.Abs(p) <= h; double a = (-h - p)/v, b = (h - p)/v; if (a > b) { double c = a; a = b; b = c; } if (a > t0) t0 = a; if (b < t1) t1 = b; return t0 <= t1; }
+    public bool Sees(V3 a, V3 b) { V3 d = b - a; double l = d.Len; return l < 0.05 || Ray(a, d/l, l) >= l - 0.02; }
 
     // ---------- wind ----------
     public double WindSpeed; public double WindFrom = 0.6; // mean at 10 m height; direction in radians

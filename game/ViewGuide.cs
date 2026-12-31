@@ -21,6 +21,7 @@ namespace Wash {
     void Stroke(V3 a, V3 b, double half, double least, V3 ink, double alpha, double through = 0, double extra = 0) { Put(b - a, V3.UX*half, a, ink, alpha, 0, least*mil, through, extra); }
     void Face(V3 mid, V3 x, V3 y, V3 ink, double alpha, double through = 0, double fade = 0) { Put(x, y, mid, ink, alpha, 1, 0, through, fade); }
     void Lamp(V3 at, double r, double least, V3 ink, double alpha, double through = 0) { Put(V3.Zero, V3.UX*r, at, ink, alpha, 2, least*mil, through, 0); }
+    void Haze(V3 at, double r, V3 ink, double alpha) { Put(V3.Zero, V3.UX*r, at, ink, alpha, 4, 0, 0, 0); } // glow without an edge
     void Hoop(Pose p, double r, double half, double least, V3 ink, double alpha, double through, double fill = 0, bool dashed = false) { // around X; filled clockwise from the top, seen from the front
       int n = Math.Clamp((int)(16 + r*10), 20, 48); V3 y = p.Y, z = p.Z; for (int i = 0; i < n; i++) { if (dashed && i%2 == 1) continue; double a = i*2*Math.PI/n, b = (i + 1)*2*Math.PI/n; bool done = i + 0.5 < fill*n; Stroke(p.P + (z*Math.Cos(a) - y*Math.Sin(a))*r, p.P + (z*Math.Cos(b) - y*Math.Sin(b))*r, done ? half*1.5 : half, done ? least*1.4 : least, done ? Full : ink, alpha, through); }
     }
@@ -40,9 +41,10 @@ namespace Wash {
       double size = Math.Clamp(d/22, 1, 2.4), slant = at.X.Cross(o).Len/d, seen = Drone.Smooth(0.14, 0.42, slant); for (int k = 0; k < 3; k++) { V3 tip = at.P - at.X*((0.55 + 0.75*k)*size); double e = (seer - tip).Len; Chevron(tip, at.X, seer - tip, 0.30*size, 0.30*size, 0.032*size, 1.15, ink, seen*Drone.Smooth(1.5, 4, e)*(1 - 0.22*k), back); }
     }
 
+    Pose Way(Challenge t, Gate q) { return t is Game && (seer - q.At.P).Dot(q.At.X) > 0 ? new Pose(q.At.P, (q.At.R*Quat.Axis(V3.UZ, Math.PI)).Unit) : q.At; } // in the games an opening is right from either side
     void Guide(ViewState s) {
       var t = s.Task; if (t == null || t.Stage == Stage.Done) return; var g = t.Course != null ? t.Course.Gates : M.Gates; if (t.Course != null && t.Course != M.Course) return;
-      if (t.Then >= 0 && t.Then < g.Count && t.Then != t.Target) { var q = g[t.Then]; Opening(q.At, q.W, q.H, q.Round, false, 0); } if (t.Target >= 0 && t.Target < g.Count) { var q = g[t.Target]; Opening(q.At, q.W, q.H, q.Round, true, 0); }
+      if (t.Then >= 0 && t.Then < g.Count && t.Then != t.Target) { var q = g[t.Then]; Opening(Way(t, q), q.W, q.H, q.Round, false, 0); } if (t.Target >= 0 && t.Target < g.Count) { var q = g[t.Target]; Opening(Way(t, q), q.W, q.H, q.Round, true, 0); }
       foreach (var m in t.Marks) Sign(m); if (t is Game play) Lights(play);
     }
     void Sign(Mark m) {

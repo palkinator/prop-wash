@@ -101,6 +101,9 @@ Version 1.1 held itself perfectly still and hardly noticed its own wash. "1.1" a
 | 150 %, 680 g | 14.6 | 17 % | 169 km/h |
 | 100 %, 1200 g | 5.5 | 32 % | 148 km/h |
 
+### Turtle mode
+After a crash upside down two motors may turn backwards, like "flip over after crash" in Betaflight. A propeller running backwards has its blades the wrong way round: it gives a little more than half of its thrust at the same throttle (`Drone.Wrong`), so the motors run at 52 to 75 % duty while the drone tips over the opposite arms. A motor has to stop before it can turn the other way, as a real speed controller does it. The motors stop as soon as the drone falls over by itself. Nothing turns the body directly: whether it gets round depends on the thrust, on the ground under the arms and on the space around it. The size of the loss is an estimate, I found no measurement for a 5 inch propeller. Sources: [Oscar Liang](https://oscarliang.com/setup-turtle-mode-flip-over-after-crash), [ArduPilot](https://ardupilot.org/copter/docs/turtle-mode.html), [uavmodel](https://blog.uavmodel.com/turtle-mode-setup-how-to-flip-over-after-crash-in-betaflight/).
+
 ## Equations checked
 - Signs: left pair faster rolls right, rear pair faster pitches the nose down, spin +1 motors faster turn the body clockwise. Twist right turns right.
 - Gyroscopic term: 58.1 rad/s2, by hand 58.1.

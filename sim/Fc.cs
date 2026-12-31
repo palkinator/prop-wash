@@ -12,14 +12,17 @@ namespace Wash {
     // cap motions, -1..1: 0 right, 1 forward, 2 up, 3 tilt forward, 4 lean right, 5 twist right
     public readonly double[] Cap = new double[6]; public readonly double[] Out = new double[4];
     public double MaxRate = 600, MaxYaw = 360, MaxTilt = 55, MaxSpeed = 20; public bool Brake = true; // deg/s, deg/s, deg; m/s at the full forward slide in Angle; whether Angle brakes when the cap is let go
+    public double Lever = double.NaN;                     // throttle stick of a transmitter, 0 bottom .. 1 top: its place is the throttle, in every way of steering. NaN: there is none, the lift of the cap counts
+    public bool Waiting { get { return !double.IsNaN(Lever) && !taken && !Crashed && !Off; } } public void Loosen() { taken = false; levered = double.NaN; } // the stick counts only once it has been at the bottom (on the ground) or at the throttle that is set now (in the air), so nothing jumps after a start, a pause or a crash
+    bool taken, poised; /* put into the air and not taken over yet: it hovers */ double levered = double.NaN; bool Set { get { return Hold || !double.IsNaN(Lever); } } // Set: Level is the throttle itself
     public double Level;                                  // throttle 0..1 as shown on the screen; in Hold it is the setting itself
     public bool Landed = true, Crashed, Off;
     public bool CanFlip, Flipping;                        // turtle mode: allowed at all (the player flies, there is signal, no water); two motors are turning it over right now
     public V3 Want;                                       // wanted turn rates (rad/s)
     V3 sum, last, dRate, wantLast, g1, g2, d1; double slowT, boost, surge; readonly Random noise = new Random(3); double calm, lying, heap, contact; V3 drift; const double Deg = Math.PI/180, Dt = Drone.Dt;
 
-    public void Reset(double yaw = 0) { sum = last = dRate = wantLast = Want = V3.Zero; heap = contact = 0; drift = V3.Zero; calm = lying = pace = sink = 0; fresh = first = true; Level = 0; Landed = true; Crashed = Off = Flipping = free = false; stand = 0; Array.Clear(Out, 0, 4); }
-    public void Airborne() { Reset(); Landed = false; Level = Hover; } // put into the air by the game
+    public void Reset(double yaw = 0) { sum = last = dRate = wantLast = Want = V3.Zero; heap = contact = 0; drift = V3.Zero; calm = lying = pace = sink = 0; fresh = first = true; Loosen(); poised = false; Level = 0; Landed = true; Crashed = Off = Flipping = free = false; stand = 0; Array.Clear(Out, 0, 4); }
+    public void Airborne() { Reset(); Landed = false; Level = Hover; poised = true; } // put into the air by the game
     public void Switch(Mode m) { if (m == Mode) return; Mode = m; fresh = true; if (Hold) Level = Landed ? 0 : Hover; }
     bool fresh = true; public double Hover = 0.25;        // throttle that carries the drone right now
 
@@ -32,19 +35,20 @@ namespace Wash {
       bool still = d.Touching && (d.On == null ? d.V : d.V - d.On.Speed(d.At.P)).Len < 0.6 && d.Om.Len < 3; lying = still && upright < 0.5 || still && Off ? lying + Dt : 0; if (lying > 0.7) Crashed = Off = true;
       // with the motors running a drone on its back or side rattles and never lies quite still: it is a crash too when it does not get away from the place. So is one that stands upright but has lost a propeller: it can't take off any more
       contact = d.Touching ? 0 : contact + Dt; drift += (d.On == null ? d.V : d.V - d.On.Speed(d.At.P))*Dt; bool gone = d.Prop[0] <= 0 || d.Prop[1] <= 0 || d.Prop[2] <= 0 || d.Prop[3] <= 0; if (upright > 0.5 && !gone || contact > 0.25 || drift.Len > 0.3) { heap = 0; drift = V3.Zero; } else if ((heap += Dt) > 1.2) Crashed = Off = true;
-      if (Hold && !Off) Level = Math.Clamp(Level + u*Dt*0.9, 0, 1);
+      if (double.IsNaN(Lever)) Loosen(); else { if (!taken && !Crashed && !Off) taken = Landed ? Lever < 0.05 : Math.Abs(Lever - Level) < 0.03 || (Lever - Level)*(levered - Level) < 0; levered = Lever; if (taken) poised = false; if (taken && !Off) Level = Lever; else if (poised) Level = Hover; else if (Landed) Level = 0; }
+      if (Hold && !Off && double.IsNaN(Lever)) Level = Math.Clamp(Level + u*Dt*0.9, 0, 1);
       if (Crashed && CanFlip && !gone) { if (Turtle(d, still, upright)) return; } else Flipping = free = false;
       if (Off) { Array.Clear(Out, 0, 4); Level = Hold ? Level : 0; Want = V3.Zero; return; }
       if (Landed) {
-        if (Hold ? Level > Hover*0.95 : u > 0.12) { Landed = false; fresh = true; sum = V3.Zero; calm = 0; }
-        else { for (int i = 0; i < 4; i++) Out[i] = Spec.IdleDuty; if (!Hold) Level = 0; Want = V3.Zero; last = inv*V3.Zero; return; }
+        if (Set ? Level > Hover*0.95 : u > 0.12) { Landed = false; fresh = true; sum = V3.Zero; calm = 0; }
+        else { for (int i = 0; i < 4; i++) Out[i] = Spec.IdleDuty + (double.IsNaN(Lever) ? 0 : (1 - Spec.IdleDuty)*Level); if (!Set) Level = 0; Want = V3.Zero; last = inv*V3.Zero; return; }
       } else { bool low = Level < Hover*0.97; calm = still && upright > 0.8 && low ? calm + Dt : 0; if (calm > 0.35) { Landed = true; if (Hold) Level = 0; return; } }
 
       double push; // wanted thrust per motor
       if (Mode == Mode.Acro) { Want = new V3(Cap[4]*MaxRate, Cap[3]*MaxRate, -Cap[5]*MaxYaw)*Deg; push = Throttle(d, u, weight, 1); }
       else {
         double yaw = Yaw(d.At.R), turn = -Cap[5]*240*Deg; Quat face = Quat.Axis(V3.UZ, yaw); V3 lean = new V3(Cap[4], Cap[3], 0)*(MaxTilt*Deg) + Pace(d, face);
-        if (lean.Len > MaxTilt*Deg) lean = lean.Unit*(MaxTilt*Deg); push = Throttle(d, u, weight, Math.Clamp(1 + 3*upright, 0.1, 1)/Math.Max(0.5, upright)); if (!Hold && upright > 0.3) { push = Math.Clamp(push + Keep(d, u)*d.B.Mass/4/Math.Max(0.5, upright), 0.15*weight, Spec.Thrust(1, d.Volt, d.B)); Level = Math.Clamp(ToThrottle(Spec.Duty(push, d.Volt, d.B)), 0, 1); }
+        if (lean.Len > MaxTilt*Deg) lean = lean.Unit*(MaxTilt*Deg); push = Throttle(d, u, weight, double.IsNaN(Lever) ? Math.Clamp(1 + 3*upright, 0.1, 1)/Math.Max(0.5, upright) : 1); if (!Set && upright > 0.3) { push = Math.Clamp(push + Keep(d, u)*d.B.Mass/4/Math.Max(0.5, upright), 0.15*weight, Spec.Thrust(1, d.Volt, d.B)); Level = Math.Clamp(ToThrottle(Spec.Duty(push, d.Volt, d.B)), 0, 1); }
         V3 err = (inv*face*Quat.Exp(lean)).Unit.Log; Want = new V3(err.X, err.Y, 0)*7.5; if (Want.Len > 9) Want = Want.Unit*9; Want += inv*V3.UZ*turn;
       }
 
@@ -79,7 +83,7 @@ namespace Wash {
     public static double Soft(double u) { return u*(0.3 + 0.7*u); } public static double Unsoft(double t) { return (-0.3 + Math.Sqrt(0.09 + 2.8*Math.Max(0, t)))/1.4; }
     // the cap's lift as throttle; level = thrust correction for the tilt (Angle), 1 in Acro
     double Throttle(Drone d, double u, double weight, double level) {
-      double t = Hold ? Level : u >= 0 ? Hover + (1 - Hover)*Soft(u) : Hover*(1 + u); if (!Hold) Level = t;
+      double t = Set ? Level : u >= 0 ? Hover + (1 - Hover)*Soft(u) : Hover*(1 + u); if (!Set) Level = t;
       return Math.Min(Spec.Thrust(Spec.IdleDuty + (1 - Spec.IdleDuty)*t, d.Volt, d.B)*level, Spec.Thrust(1, d.Volt, d.B));
     }
     // Angle: the forward slide of the cap sets the speed over the ground along the nose. Returns the tilt for it, rad: pitch in Y, roll in X.

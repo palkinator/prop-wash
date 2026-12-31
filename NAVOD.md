@@ -24,7 +24,7 @@ Na lúke je 19 lekcií, od vzletu v Angle po triky v Acro. V meste je ďalších
 - Po náraze pokračuješ tlačidlom 3, tlačidlo 4 začne lekciu odznova.
 
 ## Preteky
-- Deväť tratí je na lúke, sedem v meste. Letí sa v Acro alebo Angle, časy sa pamätajú zvlášť. Na niektorých tratiach má Angle o niečo voľnejšie medailové časy, lebo sa v ňom tak rýchlo letieť nedá.
+- Deväť tratí je na lúke, deväť v meste. Dve z nich vedú starou továrňou: **The old foundry** (dve kolá halami) a ťažká **Down the chimney** (galéria, diera v streche, komín, kanál a schodisko naraz). Letí sa v Acro alebo Angle, časy sa pamätajú zvlášť. Na niektorých tratiach má Angle o niečo voľnejšie medailové časy, lebo sa v ňom tak rýchlo letieť nedá.
 - Súperi sú nahraté lety automatických pilotov v tej istej fyzike. Nedá sa do nich naraziť.
 - Bledý dron je tvoj vlastný najlepší let.
 - Brány treba preletieť v poradí a spredu. Ktorá je ďalšia, ukazuje svetlý rám, a keď je mimo obrazu, šípka na okraji.
@@ -43,9 +43,41 @@ Výsledok sa pamätá zvlášť pre Acro a Angle. Letí sa sám a bez vetra, na 
 | **Air mail** | rozviezť päť balíkov: nad plochou chvíľu visieť, doniesť ku kruhom a pustiť **tlačidlom 3** |
 | **Inspection** | odfotiť osem miest: zastaviť 2 až 6 m pred nimi, mať ich v strede obrazu a vydržať |
 | **Moving deck** | trikrát pristáť na idúcom nákladiaku, zakaždým rýchlejšom |
+| **Short circuit** | v továrni preletieť cez iskry skôr, ako sa okolo nich zavrie kruh; času je stále menej, tretia prepálená poistka hru skončí |
+| **Follow the leader** | držať sa za dronom, ktorý letí továrňou: body sú za každý meter, najviac pod 5 m; počká, keď zaostaneš |
+| **Foundry gaps** | preletieť štrnásť otvorov v továrni v ľubovoľnom poradí a z ktorejkoľvek strany; dotyk stojí 2 s |
 
 ## Mesto
 Miesto na voľné lietanie vyberieš v **Free flight**. Prvé otvorenie mesta trvá niekoľko sekúnd, potom je už pripravené. Pri voľnom lietaní jazdia autá a raz za minútu prejde vlak. Do áut sa dá naraziť, na strechách a na nákladiaku sa dá pristáť. Voda v kanáli dron zničí.
+
+### Stará továreň
+Pri komíne stojí opustená zlievareň: hala s galériami a žeriavom, veža so schodiskom, kotolňa, potrubný most a komín, ktorým sa dá preletieť. Sú v nej bežné prvky na indoor triky: okná a diery v stenách a streche, stĺpy na slalom, zavesená pneumatika a obruč, reťaze, rúry, úzke medzery, zvislé šachty na pády. Vo **Free flight** vyber **Foundry** a štartuješ priamo v jej bráne.
+
+## Záznamy letov (Replays)
+Každý let sa nahráva sám. Po lekcii, pretekoch a minihre ho pozrieš tlačidlom **Watch the replay**, voľný let z ponuky pri pauze. Posledných osem letov ostáva v **Replays**, kým hru nezavrieš. Čo si chceš nechať, ulož cez **Save this flight** (v prehrávaní **F**).
+
+| Pohľad | |
+|---|---|
+| **1 Goggles** | to, čo videl pilot |
+| **2 Action camera** | kamera na drone so stabilizovaným obrazom |
+| **3 Behind** | za dronom |
+| **4 Around** | krúži okolo drona, dá sa ňou otáčať |
+| **5 Beside** | pevné miesta vedľa trasy |
+| **6 Mixed** | strieda predchádzajúce ako v zostrihu |
+| **7 Free** | kameru ovládaš sám, 3D myšou, ovládačom alebo klávesmi |
+
+| Kláves | |
+|---|---|
+| medzerník | prehrať, zastaviť |
+| vľavo, vpravo | o 5 s (v pohľade Free **J**, **L**), čiarka a bodka po jednom obrázku |
+| hore, dole | rýchlosť (v pohľade Free **+**, **−**) |
+| C, 1 až 7 | pohľad |
+| I, O | začiatok a koniec časti pre video |
+| **V** | uložiť ako video |
+| F | uložiť záznam |
+| H, Esc | skryť lištu, späť |
+
+**Video:** vyber pohľad a rýchlosť, prípadne časť cez I a O, a stlač V. Vznikne MP4 (1920 × 1080, 60 obrázkov za sekundu, so zvukom) v priečinku `Videos\Prop Wash`. Uložené lety sú malé súbory, ktoré vie prehrať len táto hra; video otvoríš kdekoľvek.
 
 ## Drony
 V **Drone** si vyberieš jeden zo šiestich modelov a jednu zo štyroch farieb. Lietajú všetky rovnako, mení sa len vzhľad, takže časy a medaily platia pre každý.
@@ -55,7 +87,7 @@ V **Drone** si vyberieš jeden zo šiestich modelov a jednu zo štyroch farieb. 
 |---|---|---|
 | 1 | 1, 2, 3 | Acro, Angle, Free |
 | 2 | C | kamera: z drona, za dronom, zo zeme; vo Free rýchlosť 4, 12 alebo 35 m/s |
-| 3 | medzerník | znova do vzduchu; vo Free vyrovná horizont; v Air mail pustí balík |
+| 3 | medzerník | znova do vzduchu (aj po náraze); vo Free vyrovná horizont; v Air mail pustí balík |
 | 4 | R | späť na štart s novou batériou; v lekcii, pretekoch a minihre odznova |
 | Menu | Esc | ponuka |
 | | T | plyn ostáva / stred je visenie |
@@ -86,6 +118,7 @@ Rozloženie je ako na FPV vysielačke, **Mode 2**:
 | krížový ovládač hore | plyn ostáva / stred je visenie |
 
 - Páčka plynu sa na Xbox ovládači vracia do stredu, preto stred znamená visenie. Celkom dole je plyn vypnutý.
+- **Plyn ako na vysielačke:** Settings, Steering, *Throttle stick* na *Transmitter*. Plyn je presne tam, kde je páčka: dole 0 %, v strede 50 %, hore 100 %; držíš ju sám. Po štarte ju daj najprv celkom dole, po pauze a po návrate do vzduchu prejdi páčkou cez nastavený plyn, až potom ju dron počúva. Platí v Acro aj Angle (tam potom výšku nedrží dron), okrem lekcií v Angle.
 - V Angle nastavuje pravá páčka náklon, nie rýchlosť. Po pustení sa dron vyrovná a zabrzdí.
 - Netreba nič prepínať: hra poslúcha to, čoho sa dotkneš, a podľa toho zmení aj texty a obrázok dole. V lekciách tak vidíš, kam patria obe páčky.
 - Mŕtvu zónu a **expo** (jemnosť okolo stredu) aj citlivosť páčok zmeníš v nastaveniach, časť Steering. Keď ovládač počas letu odpojíš, hra sa zastaví.
@@ -110,6 +143,14 @@ Nastavenia majú tri časti. Všetko začína na doterajších hodnotách, **Res
 **Steering:** citlivosť každého pohybu zvlášť, pre 3D myš (náklon, otočenie, zdvih, posun) aj pre ovládač (pravá páčka, otáčanie, plyn). K tomu mŕtva zóna a jemnosť okolo stredu. Graf ukazuje, koľko stupňov za sekundu dostaneš pri štvrtine, polovici a plnom pohybe.
 
 **Picture, world, sound:** kamera, vietor, poškodenie, preteky, zvuk a kvalita obrazu.
+
+## Turtle mode
+Keď po náraze ležíš hore nohami, nemusíš hneď začínať znova:
+1. Pusti čiapku alebo páčky do stredu.
+2. Nakloň čiapku (na ovládači pravú páčku) na niektorú stranu. Dva motory sa roztočia opačne a dron sa preklopí.
+3. Keď stojí na nohách a je v pokoji, je znova pripravený. Pridaj plyn a leť ďalej.
+
+Čím viac nakloníš, tým silnejšie sa preklápa. Keď nemá miesto, skús inú stranu. S odlomenou vrtuľou, vo vode a bez signálu to nejde, vtedy pokračuj tlačidlom 3.
 
 ## Čo treba vedieť pri lietaní
 - Kým stojíš na zemi, vidíš z kamery hlavne oblohu: je naklonená o 25° nahor, aby si pri rýchlom lete videl dopredu. Uhol zmeníš v nastaveniach.

@@ -5,9 +5,9 @@ namespace Wash {
   public partial class Menu {
     int game; public void OpenGames(string at = null) { int i = Wash.Games.All.FindIndex(g => g.Id == at); if (i >= 0) game = i; Sub(Page.Games); focus = Math.Clamp(game, 0, Math.Max(0, Wash.Games.All.Count - 1)); follow = true; Build(); }
     static string NextGame(string id) { var all = Wash.Games.All; int i = all.FindIndex(g => g.Id == id); return i >= 0 && i + 1 < all.Count ? all[i + 1].Id : null; }
-    public static string Unit(GameInfo g, double v) { return !string.IsNullOrEmpty(g.Unit) && g.Unit != "points" ? g.Unit : Math.Round(v) == 1 ? "point" : "points"; }
+    public static string Unit(GameInfo g, double v) { return !string.IsNullOrEmpty(g.Unit) && g.Unit != "points" ? g.Unit.Length > 3 && g.Unit[^1] == 's' && Math.Round(v) == 1 ? g.Unit[..^1] : g.Unit : Math.Round(v) == 1 ? "point" : "points"; }
     static string Worth(GameInfo g, double v) { return !double.IsFinite(v) ? "\u2013" : g.Points ? Ui.F(Math.Round(v), 0) + " " + Unit(g, v) : Ui.Lap(v); } // points or a time, for medals and results
-    public static string Rule(GameInfo g) { return g.Points ? (g.Seconds > 0 ? "Lasts " + Ui.Clock(g.Seconds) + " minutes. " : "") + "The more points the better." : "Against the clock: the shortest time wins."; }
+    public static string Rule(GameInfo g) { return g.Points ? (g.Seconds > 0 ? "Lasts " + Ui.Clock(g.Seconds) + " minutes. " : "") + "The more " + Unit(g, 2) + " the better." : "Against the clock: the shortest time wins."; }
     static string Button3(GameInfo g) { return "Space or button 3 in the air: " + g.Press + "."; }
 
     void GamesPage(Pen p) {
