@@ -46,7 +46,7 @@ public static unsafe class FakeXr {
     Put("xrEnumerateEnvironmentBlendModes", new Enum3((a, s, v, cap, n, p) => { int k = Many(cap, n, 1); if (k == 0) *(int*)p = 1; return Done(k); }));
     Put("xrEnumerateViewConfigurations", new Enum2((a, s, cap, n, p) => { int k = Many(cap, n, 1); if (k == 0) *(int*)p = 2; return Done(k); }));
     Put("xrGetViewConfigurationProperties", new ViewP((a, s, v, p) => { *(int*)((byte*)p + 16) = 2; *(uint*)((byte*)p + 20) = 1; return Ok; }));
-    Put("xrEnumerateViewConfigurationViews", new Enum3((a, s, v, cap, n, p) => { int k = Many(cap, n, 2); if (k == 0) for (int i = 0; i < 2; i++) { uint* u = (uint*)((byte*)p + i*40 + 16); u[0] = 1440; u[1] = 4096; u[2] = 1584; u[3] = 4096; u[4] = 1; u[5] = 4; } return Done(k); }));
+    Put("xrEnumerateViewConfigurationViews", new Enum3((a, s, v, cap, n, p) => { int k = Many(cap, n, 2); if (k == 0) for (int i = 0; i < 2; i++) { uint* u = (uint*)((byte*)p + i*40 + 16); u[0] = 1824; u[1] = 4096; u[2] = 1872; u[3] = 4096; u[4] = 1; u[5] = 4; } return Done(k); }));
     Put("xrStringToPath", new F3((a, s, p) => { string t = Str_((byte*)s); lock (gate) { foreach (var q in paths) if (q.Value == t) { *(ulong*)p = q.Key; return Ok; } paths[++next] = t; *(ulong*)p = next; } return Ok; }));
     Put("xrPathToString", new P2S((a, path, cap, n, b) => { string t; lock (gate) if (!paths.TryGetValue(path, out t)) return -19; *n = (uint)t.Length + 1; if (cap > 0) Text(b, t, (int)cap); return Ok; }));
     // Vulkan: the game asks the runtime to make the instance and the device

@@ -87,7 +87,7 @@ namespace Wash {
 
     // ---------- every frame ----------
     public override void _Process(double dt) {
-      SyncGoggles(); if (filming) return; dt = Math.Min(dt, 0.1); if (shown != null) { ReadStick(dt); Buttons(); if (shown != null && !exporting) Replay(dt); return; } Arrive(); navWait -= dt; ReadStick(dt); Buttons(); if (menu.Open && Heard) MenuStick(); else capReady = false; bool run = demo || !menu.Open; if (run) Simulate(dt); Show(dt, run);
+      Unseen(dt); SyncGoggles(); if (filming) return; dt = Math.Min(dt, 0.1); if (shown != null) { ReadStick(dt); Buttons(); if (shown != null && !exporting) Replay(dt); return; } Arrive(); navWait -= dt; ReadStick(dt); Buttons(); if (menu.Open && Heard) MenuStick(); else capReady = false; bool run = demo || !menu.Open; if (run) Simulate(dt); Show(dt, run);
     }
     // the last 80 poses, one per millisecond: gives the video delay, and smooth motion at any frame rate
     readonly Pose[] past = new Pose[80]; int at; void Remember(bool all) { if (all) for (int i = 0; i < past.Length; i++) past[i] = drone.At; else past[at = (at + 1)%past.Length] = drone.At; }

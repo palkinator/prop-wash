@@ -11,7 +11,7 @@ namespace Wash {
     public readonly SubViewport Sheet = new SubViewport { Size = new Vector2I(W, H), RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Disable3D = true, GuiDisableInput = true }; readonly SubViewport world = new SubViewport { Size = new Vector2I(1024, 1024), RenderTargetUpdateMode = SubViewport.UpdateMode.Always, OwnWorld3D = true, GuiDisableInput = true };
     SubViewportContainer copy; XROrigin3D room; XRCamera3D head; OpenXRCompositionLayerQuad quad; OpenXRInterface xr; Transform3D stand = Transform3D.Identity; bool standing; double since;
     public double Angle = 54; public bool Fixed = true, Reading; // width of the screen in degrees; it goes with the head; a menu or a replay is open: a large screen that stands in the room
-    public bool Worn { get; private set; } public event Action Off, Gone; // Off: the headset was taken off or shows something else; Gone: it has ended the game, or the connection is lost
+    public bool Worn { get; private set; } public bool Native { get { return quad.IsNativelySupported(); } } public event Action Off, Gone; // Off: the headset was taken off or shows something else; Gone: it has ended the game, or the connection is lost
     public Vector3 Gaze { get { return head.GlobalBasis.Z*-1; } } public Transform3D Screen { get { return quad.GlobalTransform; } } public Vector2 Spread { get { return quad.QuadSize; } } public Transform3D Head { get { return head.GlobalTransform; } } // for the tests
 
     public static OpenXRInterface Find() { var x = XRServer.FindInterface("OpenXR") as OpenXRInterface; return x != null && x.IsInitialized() ? x : null; } // the headset, if the game was started for one and it is there
@@ -26,6 +26,9 @@ namespace Wash {
       xr.SessionFocussed += () => { Worn = quad.Visible = true; standing = false; }; xr.SessionVisible += () => { Away(); quad.Visible = true; }; xr.SessionSynchronized += () => { Away(); quad.Visible = false; }; xr.SessionStopping += () => { Away(); quad.Visible = false; }; // visible: a menu of the headset lies over the game; synchronized: nothing is shown, and a layer would only fill the log with complaints
       xr.UserPresenceChanged += here => { if (here) { Worn = true; standing = false; } else Away(); }; xr.PoseRecentered += () => standing = false; xr.SessionLossPending += Lost; xr.InstanceExiting += Lost; world.UseXR = true;
     }
+    // How large the view has to be drawn, as a share of the picture: 1.4 points for every point that the screen covers in the headset. 54 degrees are some 830 points on a Quest 2; the rest of 1920 would be work for nothing, and the graphics card has Link to feed as well
+    public double Fine { get; private set; } = 0.65; public bool Full; int looked; public Rid[] Ports { get { return new[] { Stage.GetViewportRid(), Sheet.GetViewportRid(), world.GetViewportRid() }; } } // Full, Ports: for the tests
+    void Look() { if (Full) { Fine = 1; return; } double wide = 2.25; /* tangents from the left to the right edge of an eye, Quest 2 */ if (Worn) { double p = xr.GetProjectionForView(0, 1, 0.1, 100).X.X; if (p > 0.2 && p < 5) wide = 2/p; } Fine = Math.Clamp(1.4*xr.GetRenderTargetSize().X*quad.QuadSize.X/Far/wide/W, 0.5, 0.9); }
     void Away() { if (Worn) { Worn = false; Off?.Invoke(); } }
     void Lost() { Worn = quad.Visible = false; world.UseXR = false; world.RenderTargetUpdateMode = Sheet.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled; DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled); Gone?.Invoke(); }
     static Vector2 Size(double deg) { float w = 2*Far*(float)Math.Tan(deg*Math.PI/360); return new Vector2(w, w*H/W); }
@@ -33,7 +36,7 @@ namespace Wash {
     public override void _Process(double dt) {
       var z = copy.GetViewportRect().Size; float k = Math.Min(z.X/W, z.Y/H); copy.Scale = new Vector2(k, k); copy.Position = ((z - new Vector2(W, H)*k)/2).Round();
       bool free = Reading || !Fixed; double want = Reading ? Math.Max(Wide, Angle) : Angle; since += dt; if (!free) standing = false; else if (!standing && since > 0.1) { var f = head.GlobalBasis.Z*-1; stand = new Transform3D(new Basis(Vector3.Up, Mathf.Atan2(-f.X, -f.Z)), head.GlobalPosition); standing = true; } // in front of where the head looks at this moment, upright
-      var size = Size(want); if (quad.QuadSize != size) quad.QuadSize = size; quad.GlobalTransform = (free ? stand : head.GlobalTransform)*new Transform3D(Basis.Identity, new Vector3(0, 0, -Far));
+      var size = Size(want); if (quad.QuadSize != size) { quad.QuadSize = size; looked = 0; } if (xr != null && looked-- <= 0) { looked = 60; Look(); } quad.GlobalTransform = (free ? stand : head.GlobalTransform)*new Transform3D(Basis.Identity, new Vector3(0, 0, -Far));
     }
   }
 }

@@ -4,6 +4,11 @@ Realistický FPV dron na 3D myš, Xbox ovládač alebo RC vysielačku: letecká 
 
 **Spustenie:** `dist\Prop Wash\PropWash.exe`. Nič netreba inštalovať.
 
+**Aktualizácia:** dvakrát klikni na `Update.cmd` v priečinku s hrou. Porovná tvoju verziu s najnovšou na GitHube, a ak je tam novšia, stiahne ju a vymení. Lety, časy a nastavenia ostanú. Ak ho dáš do prázdneho priečinka, stiahne celú hru.
+- Projekt je na GitHube súkromný, preto treba prihlásenie. Ak je na počítači nástroj `gh` a si v ňom prihlásený (`gh auth login`), ide to samo.
+- Inak sa otvorí stránka v prehliadači: prihlás sa na GitHub, klikni na `PropWash-…-windows.zip` a okno aktualizácie nechaj otvorené. Stiahnutý súbor si nájde a nainštaluje.
+- Ak sa Windows spýta, či súbor z internetu spustiť, potvrď to.
+
 ## Tri ovládania
 | | Čo robí čiapka | Keď ju pustíš |
 |---|---|---|
@@ -165,6 +170,7 @@ Hra posiela obraz priamo do headsetu cez OpenXR a správa sa ako FPV okuliare: o
 **Raz na začiatku:**
 1. Na počítač nainštaluj **Meta Horizon Link** a prihlás sa v ňom účtom z headsetu.
 2. V jeho nastaveniach otvor **General** a pri **OpenXR Runtime** ho nastav ako aktívny. Ak tam tá voľba nie je, v časti **Developer** najprv zapni **Developer Runtime Features**.
+3. Tam isto, v časti **General**, povoľ **Unknown Sources** (programy mimo obchodu Mety). Bez toho headset hru nezobrazí. Na povolenie sa môže spýtať aj samotný headset pri prvom spustení.
 
 **Pred každým lietaním:**
 1. Pripoj Quest káblom USB-C (aspoň 5 Gb/s), alebo cez Wi-Fi 5 GHz ako **Air Link**. Kábel má menšie oneskorenie.
@@ -177,7 +183,7 @@ Namiesto programu od Mety sa dá použiť aj Steam Link so SteamVR alebo Virtual
 - Na monitore beží ten istý obraz.
 - Keď headset zložíš, hra sa zastaví. Keď sa spojenie preruší, pokračuje v okne na monitore.
 - **Width** je šírka obrazovky: skutočné okuliare majú 44 až 54°, väčšia je skôr kino. **Place: In the room** ju nechá stáť v priestore, keď sa obzeráš.
-- Keď obraz trhá, zníž **Graphics quality**.
+- Keď obraz trhá, použi kábel namiesto Wi-Fi. Ak ho nemáš, pripoj počítač k routeru sieťovým káblom, aby bol na Wi-Fi iba headset. Potom skús znížiť **Graphics quality**. Notebook nechaj v zásuvke, z batérie je grafika pomalšia.
 - Späť na monitor: **Back to the monitor** na tej istej stránke. Bežné spustenie hry ide vždy na monitor.
 
 ### Displej ako v okuliaroch
