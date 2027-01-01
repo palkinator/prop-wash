@@ -24,7 +24,7 @@ namespace Wash {
     public void ShowWait(string text) { wait = text ?? ""; if (page == Page.Wait) QueueRedraw(); else Go(Page.Wait, 0); } string wait = ""; // while Main is busy building something: one line, nothing to choose
     public void HideAll() { if (page == Page.Main) kept[(int)page] = focus; page = Page.None; Visible = false; items.Clear(); drag = hover = -1; Stand(); }
     void Go(Page p, int at) { device = -1; if (page != Page.None) kept[(int)page] = focus; page = p; focus = at; hover = drag = -1; top = 0; follow = Visible = true; Build(); }
-    public void OpenSettings() { Sub(Page.Settings); }
+    public void OpenSettings() { Sub(Page.Settings); } public void OpenControls() { Sub(Page.Controls); }
     void Sub(Page p) { under = page; Go(p, 0); }              // these pages return to where they were opened
     void Return() { if (under == Page.Result) { Home?.Invoke(); return; } var u = under == Page.None ? Page.Main : under; Go(u, kept[(int)u]); } // a finished flight can't be gone back to
     void Hush(int ms) { quiet = Time.GetTicksMsec() + (ulong)ms; } // the hand is still flying when such a page opens
@@ -60,7 +60,7 @@ namespace Wash {
       if (Open) Build();
     }
     void Slide(Item it, Vector2 p) { it.Set(Mathf.Clamp((p.X - it.R.Position.X)/it.R.Size.X, 0, 1)); Build(); }
-    public override void _Process(double dt) { if (Open && page != Page.Controls && ++tick%12 == 0) QueueRedraw(); } // keys like F11, M, 1 to 3 change settings from outside
+    public override void _Process(double dt) { if (Open && (page == Page.Controls ? device == 2 : ++tick%12 == 0)) { if (page == Page.Controls && Desk.Changed()) Build(); QueueRedraw(); } } // keys like F11, M, 1 to 3 change settings from outside
 
     // ---------- drawing ----------
     static readonly Color cover = new Color(0.045f, 0.052f, 0.05f, 0.88f), focusFill = new Color(0.45f, 0.80f, 0.90f, 0.20f), hoverFill = new Color(1, 1, 1, 0.09f), selFill = new Color(1, 1, 1, 0.06f), chosen = new Color(0.78f, 0.81f, 0.80f), faint = new Color(1, 1, 1, 0.08f);

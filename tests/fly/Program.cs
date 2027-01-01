@@ -10,7 +10,7 @@ namespace Wash {
   }
   public static partial class Tests {
     static int Main(string[] args) {
-      var all = new Dictionary<string, Action<Check>> { { "physics", Physics }, { "modes", Modes }, { "contact", Contact } }; More(all);
+      var all = new Dictionary<string, Action<Check>> { { "physics", Physics }, { "modes", Modes }, { "contact", Contact }, { "radio", RadioTest } }; More(all);
       var run = all.Where(p => args.Length == 0 || args.Contains(p.Key)).ToList(); var res = new Check[run.Count]; Parallel.For(0, run.Count, i => { res[i] = new Check(); res[i].Say("== " + run[i].Key); try { run[i].Value(res[i]); } catch (Exception e) { res[i].Bad++; res[i].Say("  FAILED " + e); } });
       foreach (var r in res) Console.Write(r.Text); int bad = res.Sum(r => r.Bad); Console.WriteLine(bad == 0 ? "ALL PASSED, " + res.Sum(r => r.All) + " checks" : bad + " FAILED of " + res.Sum(r => r.All)); return bad == 0 ? 0 : 1;
     }

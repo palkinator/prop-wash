@@ -17,7 +17,7 @@ namespace Wash {
         int m = i; int id = Add(p, new Item { Row = i + 1, Ok = () => { Pick((Mode)m); Fly?.Invoke((Mode)m); } }, x, y, w, ch); bool f = id == focus, sel = (int)s.Mode == i;
         p.Fill(x, y, w, ch, f ? focusFill : id == hover ? hoverFill : selFill); if (f) p.Fill(x, y, 4, ch, Ui.Accent); p.Text(wayNames[i], x + 18, y + 20, 20, Ui.Text, -1, true); p.Text(sel ? "flown last" : "", x + w - 14, y + 20, 14, Ui.Dim, 1); p.Para(Way(i), x + 18, y + 46, w - 34, 15, 20, Ui.Text, 3);
       }
-      y = 556; p.Text("THROTTLE WHEN YOU LET GO, ACRO AND ANGLE", x, y, 14, Ui.Dim, -1, true); Throttle(p, x, y + 14, 180, 4); p.Text(pad && s.PadFull ? "Not used: stick is throttle." : s.Hold ? "Lifting changes it." : "The centre is hover.", x + 376, y + 31, 15, Ui.Text);
+      y = 556; p.Text("THROTTLE WHEN YOU LET GO, ACRO AND ANGLE", x, y, 14, Ui.Dim, -1, true); Throttle(p, x, y + 14, 180, 4); p.Text(pad && (s.PadFull || Desk.InUse) ? "Not used: stick is throttle." : s.Hold ? "Lifting changes it." : "The centre is hover.", x + 376, y + 31, 15, Ui.Text);
       Button(p, x, 630, 140, "Back", 5, Return); p.Text("Arrows or slide the cap: choose     Enter or push the cap down: fly", x, 698, 14, Ui.Dim);
     }
     void Throttle(Pen p, float x, float y, float w, int row) { var s = Settings; Action<bool> hold = v => { if (v != s.Hold) { s.Hold = v; Changed(); } }; int id = Add(p, new Item { Row = row, Adj = d => hold(d > 0), Ok = () => hold(!s.Hold) }, x, y, 0, 0); Seg(p, id, x, y, w, 34, holds, s.Hold ? 1 : 0, i => hold(i == 1)); }
@@ -30,7 +30,7 @@ namespace Wash {
       if (t == null) {
         var s = Settings; y += 18; p.Text("WAY OF STEERING", x, y, 14, Ui.Dim, -1, true); y += 16; int id = Add(p, new Item { Row = row++, Adj = d => Pick((Mode)Math.Clamp((int)s.Mode + d, 0, 2)), Ok = () => Pick((Mode)(((int)s.Mode + 1)%3)) }, x, y, 0, 0); Seg(p, id, x, y, w/3, 34, Ui.Modes, (int)s.Mode, i => Pick((Mode)i));
         p.Para(s.Mode == Mode.Angle && !s.Brake ? "The cap sets how far it tilts and how fast it flies. Let go: levels, slides on." : wayPause[(int)s.Mode], x, y + 53, w, 15, 20, Ui.Text, 2); y += 108;
-        p.Text("THROTTLE WHEN YOU LET GO", x, y, 14, Ui.Dim, -1, true); y += 16; Throttle(p, x, y, w/2, row++); p.Text(s.Mode == Mode.Free ? "No effect on the free camera." : pad && s.PadFull ? "Not used: the left stick itself is the throttle." : s.Hold ? "Lifting the cap changes the throttle, it stays there." : "The centre of the cap always carries the drone.", x, y + 53, 15, s.Mode == Mode.Free ? Ui.Dim : Ui.Text); y += 86;
+        p.Text("THROTTLE WHEN YOU LET GO", x, y, 14, Ui.Dim, -1, true); y += 16; Throttle(p, x, y, w/2, row++); p.Text(s.Mode == Mode.Free ? "No effect on the free camera." : pad && (s.PadFull || Desk.InUse) ? "Not used: the left stick itself is the throttle." : s.Hold ? "Lifting the cap changes the throttle, it stays there." : "The centre of the cap always carries the drone.", x, y + 53, 15, s.Mode == Mode.Free ? Ui.Dim : Ui.Text); y += 86;
         button(s.Mode == Mode.Free ? "Back to the pad" : "Back to the pad, new battery", () => ToPad?.Invoke());
       } else if (lesson != null) {
         button(state.Watching ? "Show it again" : "Start again", () => Again?.Invoke()); if (state.Watching) button("Fly it yourself", () => Begin(t.Id, false)); else button("Watch the teacher", () => Begin(t.Id, true)); button("List of lessons", () => OpenSchool(t.Id));
