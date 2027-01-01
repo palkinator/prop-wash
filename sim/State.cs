@@ -28,6 +28,7 @@ namespace Wash {
     public int Broken; public double Signal = 1, Dirty; // broken props; radio 0..1; 0..1 flying in its own wash
     public Cam Camera; public string Note = "";         // short line for the pilot, or empty
     public bool Mouse, Pad, Muted, Sticks = true; public string MouseName = ""; public double Fps;
+    public bool Osd; public string Name = ""; public int Kind, Lag; public double Heading; // the display of real goggles in the FPV view (HudGoggles.cs): name of the drone, kind of video as in Settings, its delay in ms, degrees from north to the right
     public Challenge Task; public bool Watching;        // the lesson or race being flown, or null; Watching: the teacher is flying, the player looks on
     public bool Replay;                                 // a filmed flight is being shown: numbers and warnings, but no advice
     public int Gear; public double Reach;                // free camera: which speed (index in FreeCam.Speeds) and how many m/s that is. Sticks above: show the cap indicator

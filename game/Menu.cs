@@ -24,7 +24,7 @@ namespace Wash {
     public void ShowWait(string text) { wait = text ?? ""; if (page == Page.Wait) QueueRedraw(); else Go(Page.Wait, 0); } string wait = ""; // while Main is busy building something: one line, nothing to choose
     public void HideAll() { if (page == Page.Main) kept[(int)page] = focus; page = Page.None; Visible = false; items.Clear(); drag = hover = -1; Stand(); }
     void Go(Page p, int at) { device = -1; if (page != Page.None) kept[(int)page] = focus; page = p; focus = at; hover = drag = -1; top = 0; follow = Visible = true; Build(); }
-    public void OpenSettings() { Sub(Page.Settings); } public void OpenControls() { Sub(Page.Controls); } public void OpenFly() { Sub(Page.Fly); }
+    public void OpenSettings() { Sub(Page.Settings); } public void OpenControls() { Sub(Page.Controls); } public void OpenFly() { Sub(Page.Fly); } public void OpenGoggles() { tab = 3; Sub(Page.Settings); }
     void Sub(Page p) { under = page; Go(p, 0); }              // these pages return to where they were opened
     void Return() { if (under == Page.Result) { Home?.Invoke(); return; } var u = under == Page.None ? Page.Main : under; Go(u, kept[(int)u]); } // a finished flight can't be gone back to
     void Hush(int ms) { quiet = Time.GetTicksMsec() + (ulong)ms; } // the hand is still flying when such a page opens

@@ -8,6 +8,7 @@ namespace Wash {
     public double MaxRate = 600, CamUp = 25, Fov = 120, MoveSens = 1, TurnSens = 1, LiftSens = 1, DeadZone = 0.06, Curve = 1.6, StickDead = 0.08, StickExpo = 0.6, RadioDead = 0.02, RadioExpo = 0.6, Volume = 0.7; // Stick: Xbox controller; Radio: RC transmitter
     public double Power = 1, Weight = 680, YawRate = 360, Tilt = 55, TwistSens = 1, PadLift = 1, PadTilt = 1, PadYaw = 1; public bool PadFull; /* the place of the left stick is the throttle, as on a transmitter */ // motors against the standard drone; grams; deg/s for the twist in Acro; most tilt in Angle in degrees; sensitivity of the twist of the cap and of the sticks
     public double Cruise = 72; public bool Brake = true, Rivals = true, Ghost = true; public Mode RaceMode = Mode.Acro; public Where Place; public int Start; public int Model, Paint; // km/h at the full forward slide in Angle; Angle brakes when the cap is let go; show the opponents, the own best run; way of steering chosen last for a race or game; place of the free flight, Mill: in the city it begins in the foundry; which drone and which paint
+    public int Osd; public double Screen = 54; public bool Worn = true; // the display of real goggles: 0 in the headset, 1 always, 2 never; width of the screen in the headset, degrees; it goes with the head
     public int Video = 1, Delay = 20, Wind = 0, Quality = 1;    // Video 0 clean, 1 digital, 2 analog; Delay 0, 20, 40 ms; Wind 0 calm, 1 light, 2 fresh
     public readonly bool[] Invert = new bool[6];                // right, forward, up, tilt, lean, twist
 
@@ -19,7 +20,7 @@ namespace Wash {
       E("DeadZone", 0, 0.3, 0, s => s.DeadZone, (s, v) => s.DeadZone = v), E("Curve", 1, 3, 0, s => s.Curve, (s, v) => s.Curve = v), E("StickDead", 0, 0.3, 0, s => s.StickDead, (s, v) => s.StickDead = v), E("StickExpo", 0, 0.9, 0, s => s.StickExpo, (s, v) => s.StickExpo = v), E("RadioDead", 0, 0.3, 0, s => s.RadioDead, (s, v) => s.RadioDead = v), E("RadioExpo", 0, 0.9, 0, s => s.RadioExpo, (s, v) => s.RadioExpo = v), E("CamUp", 0, 50, 0, s => s.CamUp, (s, v) => s.CamUp = v), E("Fov", 90, 150, 0, s => s.Fov, (s, v) => s.Fov = v), E("Video", 0, 2, 1, s => s.Video, (s, v) => s.Video = (int)v), E("Delay", 0, 40, 20, s => s.Delay, (s, v) => s.Delay = (int)v),
       E("Wind", 0, 2, 1, s => s.Wind, (s, v) => s.Wind = (int)v), B("Damage", s => s.Damage, (s, v) => s.Damage = v), B("Endless", s => s.Endless, (s, v) => s.Endless = v), E("Volume", 0, 1, 0, s => s.Volume, (s, v) => s.Volume = v), B("Mute", s => s.Mute, (s, v) => s.Mute = v), E("Quality", 0, 2, 1, s => s.Quality, (s, v) => s.Quality = (int)v), B("Fullscreen", s => s.Fullscreen, (s, v) => s.Fullscreen = v), B("Sticks", s => s.Sticks, (s, v) => s.Sticks = v),
       E("Power", 0.4, 1.5, 0, s => s.Power, (s, v) => s.Power = v), E("Weight", 450, 1200, 0, s => s.Weight, (s, v) => s.Weight = v), E("YawRate", 100, 700, 0, s => s.YawRate, (s, v) => s.YawRate = v), E("Tilt", 25, 60, 0, s => s.Tilt, (s, v) => s.Tilt = v), E("TwistSens", 0.2, 2, 0, s => s.TwistSens, (s, v) => s.TwistSens = v),
-      B("PadFull", s => s.PadFull, (s, v) => s.PadFull = v), E("PadLift", 0.2, 2, 0, s => s.PadLift, (s, v) => s.PadLift = v), E("PadTilt", 0.2, 2, 0, s => s.PadTilt, (s, v) => s.PadTilt = v), E("PadYaw", 0.2, 2, 0, s => s.PadYaw, (s, v) => s.PadYaw = v),
+      E("Osd", 0, 2, 1, s => s.Osd, (s, v) => s.Osd = (int)v), E("Screen", 36, 90, 0, s => s.Screen, (s, v) => s.Screen = v), B("Worn", s => s.Worn, (s, v) => s.Worn = v), B("PadFull", s => s.PadFull, (s, v) => s.PadFull = v), E("PadLift", 0.2, 2, 0, s => s.PadLift, (s, v) => s.PadLift = v), E("PadTilt", 0.2, 2, 0, s => s.PadTilt, (s, v) => s.PadTilt = v), E("PadYaw", 0.2, 2, 0, s => s.PadYaw, (s, v) => s.PadYaw = v),
       E("Cruise", 30, 110, 0, s => s.Cruise, (s, v) => s.Cruise = v), B("Brake", s => s.Brake, (s, v) => s.Brake = v), B("Mill", s => s.Start == 1, (s, v) => s.Start = v ? 1 : 0), E("Start", 0, City.Starts.Length - 1, 1, s => s.Start, (s, v) => s.Start = (int)v) /* in the city: which of City.Starts; "Mill" is how version 1.3 knew the foundry */, B("Rivals", s => s.Rivals, (s, v) => s.Rivals = v), B("Ghost", s => s.Ghost, (s, v) => s.Ghost = v), E("RaceMode", 0, 1, 1, s => (int)s.RaceMode, (s, v) => s.RaceMode = (Mode)(int)v), E("Place", 0, 1, 1, s => (int)s.Place, (s, v) => s.Place = (Where)(int)v), E("Model", 0, 999, 1, s => s.Model, (s, v) => s.Model = (int)v), E("Paint", 0, 999, 1, s => s.Paint, (s, v) => s.Paint = (int)v) };
     static Settings() { for (int i = 0; i < 6; i++) { int a = i; all.Add(B("Invert" + (i + 1), s => s.Invert[a], (s, v) => s.Invert[a] = v)); } }
 
@@ -48,12 +49,12 @@ namespace Wash {
   }
 
   public partial class Menu {
-    static readonly string[] hands = { "Right", "Forward", "Up", "Tilt", "Lean", "Twist" }, tabs = { "Drone", "Steering", "Picture, world, sound" };
+    static readonly string[] hands = { "Right", "Forward", "Up", "Tilt", "Lean", "Twist" }, tabs = { "Drone", "Steering", "Picture, world, sound", "Goggles" };
     enum Curve { None, Slide, Lift, Tilt, Twist, PadLift, PadTilt, PadYaw }
     string help; bool sure; int tab; Curve curve; // help: text of the setting in focus; curve: what the graph shows; sure: reset was pressed once; tab: which part of the settings is open
     void SettingsPage(Pen p) {
       var s = Settings; const float a = 40, b = X2, step = 34; float y = 124; int row = 1; help = ""; curve = Curve.None; Title(p, "SETTINGS"); Action<int> turn = v => tab = Math.Clamp(v, 0, tabs.Length - 1);
-      int id0 = Add(p, new Item { Row = 0, Adj = d => turn(tab + d), Ok = () => turn((tab + 1)%tabs.Length) }, a, 0, 0, 0); Seg(p, id0, a, 74, 190, 32, tabs, tab, turn); if (id0 == focus) help = "Left and right open the three parts of the settings.";
+      int id0 = Add(p, new Item { Row = 0, Adj = d => turn(tab + d), Ok = () => turn((tab + 1)%tabs.Length) }, a, 0, 0, 0); Seg(p, id0, a, 74, 176, 32, tabs, tab, turn); if (id0 == focus) help = "Left and right open the parts of the settings.";
       if (tab == 0) {
         Head(p, "MOTORS AND WEIGHT", a, y + 6, W); y += 40;
         Slider(p, a, y, row++, "Power", s.Power*100, 40, 150, 5, 0, " %", v => s.Power = v/100, "Thrust at full throttle. 100 % is the standard drone, less is easier to control. More than 100 % works in free flight only."); y += step;
@@ -90,7 +91,7 @@ namespace Wash {
         if (Slider(p, b, y, row++, "Expo", (rc ? s.RadioExpo : s.StickExpo)*100, 0, 90, 5, 0, " %", v => { if (rc) s.RadioExpo = v/100; else s.StickExpo = v/100; }, "0 is a straight line. More makes small motions of the sticks finer, the full motion stays the same. For both sticks.")) curve = Curve.PadTilt; y += step;
         if (rc) { p.Text("Throttle stick", b, y, 16, Ui.Text); p.Text("Bottom is off, the top is full throttle", b + W, y, 15, Ui.Dim, 1); } else Choice(p, b, y, row++, "Throttle stick", new[] { "Centre is hover", "Transmitter" }, s.PadFull ? 1 : 0, v => s.PadFull = v == 1, "Transmitter: bottom is no throttle, the centre 50 %, the top full. Hold the stick yourself. In Angle the height is yours too, except in lessons.");
         Head(p, "FROM THE HAND TO THE DRONE", b, 370, W); Graph(p, b, 394, 200);
-      } else {
+      } else if (tab == 3) GogglesTab(p, a, b, step, ref row); else {
         Head(p, "CAMERA", a, y + 6, W); y += 40;
         Slider(p, a, y, row++, "Camera tilt", s.CamUp, 0, 50, 5, 0, "\u00b0", v => s.CamUp = v, "How far the camera looks up. A fast drone leans forward, so fast flying needs more. For slow flying 10 to 20."); y += step;
         Slider(p, a, y, row++, "Angle of view", s.Fov, 90, 150, 5, 0, "\u00b0", v => s.Fov = v, "How wide the FPV camera sees. Wide shows more and feels faster, but distances are harder to judge."); y += step;
@@ -111,7 +112,7 @@ namespace Wash {
         Choice(p, b, y, row++, "Full screen", onOff, s.Fullscreen ? 1 : 0, v => s.Fullscreen = v == 1, "Key F11 does the same at any time.");
       }
       Button(p, a, 648, 140, "Back", row, Return, true); if (focus != items.Count) sure = false; Button(p, a + 152, 648, 200, sure ? "Press again to reset" : "Reset all settings", row, () => { if (sure) { s.Reset(); Changed(); } sure = !sure; });
-      if (help == "" && focus < items.Count && items[focus].Row == row) help = focus == items.Count - 1 ? "Puts everything on all three pages back to the values of a new game, except full screen." : "Every change works at once and is saved."; p.HLine(a, 602, 1200, Ui.Line); p.Text(p.Fit(help, 16, 1200), a, 622, 16, Ui.Text); p.Text(Words.Say2(pad, keysHelp), 1240, 667, 14, Ui.Dim, 1);
+      if (help == "" && focus < items.Count && items[focus].Row == row) help = focus == items.Count - 1 ? "Puts everything on all these pages back to the values of a new game, except full screen." : "Every change works at once and is saved."; p.HLine(a, 602, 1200, Ui.Line); p.Text(p.Fit(help, 16, 1200), a, 622, 16, Ui.Text); p.Text(Words.Say2(pad, keysHelp), 1240, 667, 14, Ui.Dim, 1);
     }
     void Graph(Pen p, float x, float y, float g) { // what dead zone, curve and sensitivity do together
       var s = Settings; var c = curve == Curve.None ? pad ? Curve.PadTilt : Curve.Tilt : curve; bool stick = c >= Curve.PadLift, rc = Desk.InUse; Func<double, double, double> push = (v, k) => rc ? s.Gimbal(v, k) : s.Stick(v, k); Func<double, double> to = v => c switch { Curve.Slide => s.Shape(v, s.MoveSens), Curve.Lift => s.Shape(v, s.LiftSens), Curve.Twist => s.Shape(v, s.TwistSens), Curve.PadLift => push(v, s.PadLift), Curve.PadTilt => push(v, s.PadTilt), Curve.PadYaw => push(v, s.PadYaw), _ => s.Shape(v, s.TurnSens) };

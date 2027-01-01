@@ -20,3 +20,7 @@ window/dpi/allow_hidpi=true
 [dotnet]
 
 project/assembly_name="PropWash"
+
+[xr]
+
+openxr/startup_alert=false

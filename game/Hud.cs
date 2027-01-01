@@ -19,29 +19,29 @@ namespace Wash {
       Ui.Init(); MouseFilter = MouseFilterEnum.Ignore; SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); for (int i = 0; i < num.Length; i++) num[i] = new Num();
       horizon = Add(PaintHorizon, 0); osd = Add(PaintOsd, 0.1); fast = Add(PaintFast, 0.066); panel = Add(PaintPanel, 0.2); strip = Add(PaintStrip, 0); marks = Add(PaintMarks, 0); figures = Add(PaintFigures, 0.1); note = Add(PaintNote, 0); warn = Add(PaintWarn, 0);
       task = Add(PaintTask, 0.1); race = Add(PaintRace, 0.15); clocks = Add(PaintClocks, 0.05); count = Add(PaintCount, 0); AddChild(aim = new Arrow()); aimWord = Add(PaintAimWord, 0); aim.Visible = aimWord.Visible = false; loose = Add(PaintLoose, 0.1); play = Add(PaintGame, 0.1); chain = Add(PaintChain, 0); bonus = Add(PaintBonus, 1e9); chain.Visible = bonus.Visible = false;
-      osd.Age = 0.03; figures.Age = 0.07; // spread the work over different frames
+      ReadyGoggles(); osd.Age = 0.03; figures.Age = 0.07; // spread the work over different frames
     }
     HudPane Add(Action<Pen> paint, double every) { var p = new HudPane { Paint = paint, Every = every }; AddChild(p); return p; }
 
-    (Cam, bool, Mode, bool, bool, Challenge, bool, bool) look; int warnKey = -1, countKey = -1; double cueKey; string noteShown; double wash, weak;
+    (Cam, bool, Mode, bool, bool, Challenge, bool, bool, bool, int) look; int warnKey = -1, countKey = -1; double cueKey; string noteShown; double wash, weak;
     public void Sync(HudState state, double dt) {
       if (state == null || warn == null) return; long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); st = state;
-      Vector2 now = GetViewportRect().Size; var l = (st.Camera, st.Sticks, st.Mode, st.Hold, st.Direct, st.Task, st.Watching, st.Pad); if (now != size || !l.Equals(look)) { size = now; look = l; noteShown = null; Layout(); }
+      Vector2 now = GetViewportRect().Size; var l = (st.Camera, st.Sticks, st.Mode, st.Hold, st.Direct, st.Task, st.Watching, st.Pad, st.Osd, st.Kind); if (now != size || !l.Equals(look)) { size = now; look = l; noteShown = null; Layout(); }
       wash = st.Dirty > 0.3 && !st.Landed ? 0.7 : Math.Max(0, wash - dt); weak = st.OutOfRange ? 0 : st.Signal < 0.3 ? 1 : st.Signal > 0.4 ? 0 : weak; // both hold on a little, so that the words don't flicker
       int key = (st.Crashed ? 1 : 0) | (st.Recentre ? 2 : 0) | (st.OutOfRange ? 4 : 0) | (weak > 0 ? 8 : 0) | (st.Empty ? 16 : 0) | (st.LowBattery ? 32 : 0) | (st.Off ? 64 : 0) | (st.Mouse ? 128 : 0) | (st.Pad ? 1 << 20 : 0) | (st.CanFlip ? 1 << 21 : 0) | (st.Flipping ? 1 << 22 : 0) | (st.Replay ? 1 << 23 : 0) | Math.Clamp(st.Broken, 0, 4) << 8 | (st.Task == null ? 0 : st.Task.Stage == Stage.Done ? 3 : st.Task.Stage == Stage.Count ? 2 : 1) << 12; if (key != warnKey) { warnKey = key; Warnings(); warn.QueueRedraw(); }
-      SyncGame(dt); bool stands = st.Landed && !st.Replay && !st.Crashed && !st.Off && !st.Recentre && !Loose; string n = !string.IsNullOrEmpty(st.Note) ? st.Note : st.Take && !st.Recentre ? st.Landed ? "Left stick all the way down first, then raise it." : "Move the left stick to the throttle mark to take over." : stands && (st.Task == null || Race != null && st.Task.Stage == Stage.Fly && st.Task.Time > 1.2) ? TakeOff() : ""; if (n != noteShown) { noteShown = n; note.QueueRedraw(); } // how to take off: in a game it stands in the place of the hint, see PaintGame
+      SyncGoggles(dt); SyncGame(dt); bool stands = st.Landed && !st.Replay && !st.Crashed && !st.Off && !st.Recentre && !Loose; string n = !string.IsNullOrEmpty(st.Note) ? st.Note : st.Take && !st.Recentre ? st.Landed ? "Left stick all the way down first, then raise it." : "Move the left stick to the throttle mark to take over." : stands && (st.Task == null || Race != null && st.Task.Stage == Stage.Fly && st.Task.Time > 1.2) ? TakeOff() : ""; if (n != noteShown) { noteShown = n; note.QueueRedraw(); } // how to take off: in a game it stands in the place of the hint, see PaintGame
       int c = CountNow(); if (c != countKey) { countKey = c; count.Visible = c != 0; count.QueueRedraw(); } double cue = 0; if (st.Task != null && Lesson != null) for (int i = 0; i < 6; i++) cue = cue*7 + Wanted(i) + 2; if (cue != cueKey) { cueKey = cue; strip.QueueRedraw(); }
       MoveAim();
-      foreach (var p in new ReadOnlySpan<HudPane>(ticking ??= new[] { horizon, osd, fast, panel, marks, figures, task, race, clocks, loose, play, chain })) p.Tick(dt);
+      foreach (var p in new ReadOnlySpan<HudPane>(ticking ??= new[] { horizon, osd, fast, fixedText, moving, panel, marks, figures, task, race, clocks, loose, play, chain })) p.Tick(dt);
       own += System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalSeconds;
     }
-    HudPane[] ticking; bool Strip { get { return st.Sticks || Lesson != null; } } // in a lesson the picture of the cap says what to do, so it is always there
+    HudPane[] ticking; bool Strip { get { return st.Sticks && !Osd || Lesson != null; } } // in a lesson the picture of the cap says what to do, so it is always there
     string TakeOff() { return st.Direct ? "Raise the left stick past the hover mark to take off." : st.Hold ? (st.Mouse ? "Lift the cap and hold it up until the throttle passes the hover mark." : "Hold Page Up until the throttle passes the hover mark.") : st.Mouse ? "Lift the cap to take off." : "Hold Page Up to take off."; }
 
     void Layout() {
       s = Mathf.Max(0.4f, Mathf.Min(size.X/1280, size.Y/720)); w = size.X/s; h = size.Y/s; float ow = Mathf.Min(w, 2*h); left = (w - ow)/2 + M + 4; right = (w + ow)/2 - M - 4; // very wide windows: the figures stay in sight
-      foreach (var p in new[] { horizon, osd, fast, note, warn, task, race, clocks, count, loose, play }) p.Place(0, 0, w, h, s); PlaceGame(); aim.S = s; aim.QueueRedraw(); aimWord.Place(0, 0, 1, 1, s); panel.Place(M, M, PanelW, PanelH, s); foreach (var p in new[] { strip, marks, figures }) { p.Place((w - StripW)/2, h - M - StripH, StripW, StripH, s); p.Visible = Strip; }
-      horizon.Visible = st.Camera != Cam.Chase && !Loose; osd.Visible = fast.Visible = Fpv && !Loose; panel.Visible = !Fpv && !Loose; loose.Visible = Loose; task.Visible = Lesson != null; race.Visible = Race != null; play.Visible = Game != null; clocks.Visible = Race != null || Game != null; figures.Visible &= !Loose; count.Visible = CountNow() != 0;
+      LayoutGoggles(); foreach (var p in new[] { horizon, osd, fast, fixedText, moving, note, warn, task, race, clocks, count, loose, play }) p.Place(0, 0, w, h, s); PlaceGame(); aim.S = s; aim.QueueRedraw(); aimWord.Place(0, 0, 1, 1, s); panel.Place(M, M, PanelW, PanelH, s); foreach (var p in new[] { strip, marks, figures }) { p.Place((w - StripW)/2, h - M - StripH, StripW, StripH, s); p.Visible = Strip; }
+      horizon.Visible = st.Camera != Cam.Chase && !Loose && !Osd; osd.Visible = fast.Visible = Fpv && !Loose && !Osd; panel.Visible = !Fpv && !Loose; loose.Visible = Loose; task.Visible = Lesson != null; race.Visible = Race != null; play.Visible = Game != null; clocks.Visible = Race != null || Game != null; figures.Visible &= !Loose; count.Visible = CountNow() != 0;
     }
 
     // ---------- FPV: crosshair and artificial horizon ----------
@@ -120,8 +120,8 @@ namespace Wash {
     }
     void PaintWarn(Pen p) {
       float y = h*(st.Task == null ? 0.19f : 0.29f), big = Fpv ? 26 : 22; if (Fpv) { y = h/2 - 34; foreach (var a in list) y -= big + 10 + (a.Hint != null ? 22 : 0) + (a.Hint2 != null ? 22 : 0); } // in the goggles just above the crosshair: there is mostly sky, below it lies the way
-      foreach (var a in list) { p.Osd(a.Text, w/2, y, big, a.C, 0); y += big; if (a.Hint != null) { p.Osd(a.Hint, w/2, y, 17, Ui.Text, 0); y += 22; } if (a.Hint2 != null) { p.Osd(a.Hint2, w/2, y, 17, Ui.Text, 0); y += 22; } y += 10; }
+      foreach (var a in list) { if (!Osd) p.Osd(a.Text, w/2, y, big, a.C, 0); else if (blinkOn) Put(p, a.Text, cols/2f, y/ch - 0.5f, 0); y += big; if (a.Hint != null) { p.Osd(a.Hint, w/2, y, 17, Ui.Text, 0); y += 22; } if (a.Hint2 != null) { p.Osd(a.Hint2, w/2, y, 17, Ui.Text, 0); y += 22; } y += 10; }
     }
-    void PaintNote(Pen p) { float y = Game != null ? 184 : st.Task != null ? 168 : Loose ? 30 : Fpv ? 72 : 30; foreach (var l in p.Wrap(noteShown, 18, MidW, 2)) { p.Osd(l, w/2, y, 18, Ui.Text, 0); y += 24; } }
+    void PaintNote(Pen p) { float y = Game != null ? 184 : st.Task != null ? 168 : Loose ? 30 : Osd ? 3.6f*ch : Fpv ? 72 : 30; foreach (var l in p.Wrap(noteShown, 18, MidW, 2)) { p.Osd(l, w/2, y, 18, Ui.Text, 0); y += 24; } }
   }
 }
