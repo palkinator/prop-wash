@@ -18,7 +18,10 @@ Hover throttle, top speed, battery life and the wobble in the drone's own wash a
 
 Keys and buttons: [NAVOD.md](NAVOD.md) (Slovak), or Controls in the game.
 
+## Update
+`Update.cmd` next to the game compares it with the newest release here, downloads that and replaces the files. While the project is private it uses the GitHub CLI if that is signed in, otherwise the browser.
+
 ## Build
-Windows, .NET SDK 10 and Godot 4.8 (.NET version). Put the Godot export templates into `tools/templates`, then run `Build.ps1`. The game appears in `dist\Prop Wash`.
+Windows, .NET SDK 10 and Godot 4.8 (.NET version). Put the Godot export templates into `tools/templates`, then run `Build.ps1`. The game appears in `dist\Prop Wash`; `Build.ps1 -Zip` also packs it for a release. The number of the version is `config/version` in `project.godot`.
 
 Tests: `dotnet run -c Release --project tests/fly`, the same with `tests/city`, `tests/school`, `tests/race`, `tests/hunt`, `tests/work`, `tests/forge` (games in the foundry) and `tests/film` (replays); `tests/fpv` flies drawn lines through the city and the foundry; most take the name of a part, so the parts can run side by side. The program tests itself with `PropWash.exe -- --uitest folder part`, parts: fly, crash, menu, pad, radio, osd, settings, city, school0 to school4, race0 to race4, game0 to game12, forge, replay0 to replay2. `PropWash.exe -- --pad 60` shows which sticks and buttons of a controller arrive. After a change of the flight controller, a course or something solid near one, check and if necessary record the opponents again: `dotnet run -c Release --project tests/race -- rivals`, then `-- --record game/rivals.bin [courses]`. The physics (`sim/`) is plain C# and needs no Godot. `tests/xr/run.sh folder -- --uitest folder goggles` runs the game with a stand-in headset that keeps the pictures it gets.

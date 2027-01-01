@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Prop Wash"
-config/version="0.1.0"
+config/version="1.5.1"
 run/main_scene="res://game/main.tscn"
 config/icon="res://icon.png"
 config/windows_native_icon="res://icon.ico"
