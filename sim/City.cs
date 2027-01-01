@@ -23,8 +23,11 @@ namespace Wash {
       Where = Where.City; Name = "City"; Base(false); Near = 290; Far = 400; Edge = 300; Muffle = 0; Load(Open = Course.Town());
       Houses(); Landmarks(); Waterside(); Viaduct(); Around(); Square(); Kerbside(); Foundry(); Spots(); Furnish(); Index(); Load(new Course { Where = Where.City }); Load(Open); // the course again, now that the grid is there
     }
-    // where the pilot has his pad and stands himself: on the square, or in the west gate of the old foundry
-    public static readonly V3 Mill = new V3(126, -170, 0); public bool AtMill { get; private set; } public void Base(bool mill) { AtMill = mill; HomeYaw = 0; Home = mill ? On(Mill.X, Mill.Y) : On(0, 0); Watch = mill ? On(120.4, -168.6, 1.7) : On(-5, 1.5, 1.7); } public static bool IsMill(V3 start) { return Math.Abs(start.X - Mill.X) < 25 && Math.Abs(start.Y - Mill.Y) < 25; }
+    // where the pilot has his pad and stands himself: on the square, in the west gate of the old foundry, or at one of the other places for freestyle. Deg: where the drone looks; Back, Left: where he stands, seen from it
+    public static readonly (string Name, string Text, double X, double Y, double Deg, double Back, double Left)[] Starts = {
+      ("Town square", "The middle of the town.", 0, 0, 0, 5, 1.5), ("Old foundry", "Halls, roofs, a chimney.", 126, -170, 0, 5.6, 1.4), ("Container yard", "Containers under a gantry.", -187.6, 171.6, 0, 1.6, 1.2), ("North estate", "Passages, bridges, a ball court.", 19.5, 159, 180, 2.2, 1.4), ("Lift tower", "An open shaft, houses on props.", 141, 131, 90, 2.2, 1.4), ("West estate", "A playground, passages, the canal.", -129.6, -71, 180, 1.2, 1.2),
+      ("Warehouses", "The coal bridge, narrow passages.", -145, -126.5, 165, 2.2, 1.4), ("Old chapel", "No roof, a round window.", 14, -144, -90, 3, 1.5), ("South estate", "Skywalks, a well 30 m deep.", 81, -128.5, -90, 2.2, 1.4), ("Ruined house", "In the Long yard, with garages.", -145.5, 4.5, 160, 1.5, 1.2) };
+    public static readonly V3 Mill = new V3(126, -170, 0); public int At { get; private set; } public void Base(int i) { At = Math.Clamp(i, 0, Starts.Length - 1); var s = Starts[At]; HomeYaw = s.Deg*Math.PI/180; Home = On(s.X, s.Y); V3 f = Way(s.Deg), w = Home - f*s.Back + V3.UZ.Cross(f)*s.Left; Watch = On(w.X, w.Y, 1.7); } public void Base(bool mill) { Base(mill ? 1 : 0); } public static bool IsMill(V3 start) { return Math.Abs(start.X - Mill.X) < 25 && Math.Abs(start.Y - Mill.Y) < 25; }
     partial void Furnish(); // small things by the scenery: CityThings.cs
 
     // ---------- building blocks ----------

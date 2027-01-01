@@ -1,6 +1,6 @@
 # Prop Wash
 
-Realistický FPV dron na 3D myš alebo Xbox ovládač: letecká škola, preteky, minihry a voľné lietanie nad lúkou aj v meste. Hra je v angličtine.
+Realistický FPV dron na 3D myš, Xbox ovládač alebo RC vysielačku: letecká škola, preteky, minihry a voľné lietanie nad lúkou aj v meste. Hra je v angličtine.
 
 **Spustenie:** `dist\Prop Wash\PropWash.exe`. Nič netreba inštalovať.
 
@@ -50,8 +50,28 @@ Výsledok sa pamätá zvlášť pre Acro a Angle. Letí sa sám a bez vetra, na 
 ## Mesto
 Miesto na voľné lietanie vyberieš v **Free flight**. Prvé otvorenie mesta trvá niekoľko sekúnd, potom je už pripravené. Pri voľnom lietaní jazdia autá a raz za minútu prejde vlak. Do áut sa dá naraziť, na strechách a na nákladiaku sa dá pristáť. Voda v kanáli dron zničí.
 
+**Odkiaľ štartuješ:** v **Free flight** vyber **City** a pod tým miesto štartu. Je ich desať: námestie, stará továreň, kontajnerový dvor, severné, západné a južné sídlisko, výťahová veža, sklady, kaplnka a zrúcanina. Zmeniť ho môžeš aj v ponuke pri pauze, platí od ďalšieho návratu na štart.
+
+### Freestyle v meste
+Mesto je plné miest na freestyle. Všetko, čo vyzerá ako otvor, je naozaj voľné, zavreté veci vidno (sklo, dosky, plech).
+
+| Kde | Čo tam je |
+|---|---|
+| **Container yard**, severozápad | tunel z kontajnerov s dierou v streche, úzka štrbina, brána, kontajner visiaci na žeriave |
+| **North estate**, **West estate**, **South estate** | prejazdy cez paneláky tri poschodia vysoké, mosty medzi domami, ihrisko bez sietí, detské ihrisko tesne nad zemou |
+| **South estate** | svetlík: tri plošiny s dierami nad sebou, pád z 36 m medzi domami |
+| **Lift tower**, severovýchod | otvorená výťahová veža na pády a domy podopreté trámami na slalom |
+| **Warehouses** pri kanáli | plechové mosty v úzkej uličke, dopravník a uhoľný most ponad vodu |
+| **Old chapel** a kostol | kaplnka bez strechy s okrúhlym oknom, prelety popod oporné oblúky |
+| **Ruined house** v Long yard | poschodový dom bez strechy, garáže s vybúranými stenami |
+| dvory | pavlače a silá, arkády, sklená strecha s dierami, preliezačka, skleník, rámy s plátnom |
+| strechy | vodojem, pergola, kruhy, koruna na veži, solárne strechy na parkovisku |
+| ďalej | točený tunel z rámov, rúry a kôš z ocele na stavbe, ružové oblúky v parku, návestidlá nad železnicou |
+
+Každý otvor sa ráta aj v minihre **Trick run** (body za „Through …“).
+
 ### Stará továreň
-Pri komíne stojí opustená zlievareň: hala s galériami a žeriavom, veža so schodiskom, kotolňa, potrubný most a komín, ktorým sa dá preletieť. Sú v nej bežné prvky na indoor triky: okná a diery v stenách a streche, stĺpy na slalom, zavesená pneumatika a obruč, reťaze, rúry, úzke medzery, zvislé šachty na pády. Vo **Free flight** vyber **Foundry** a štartuješ priamo v jej bráne.
+Pri komíne stojí opustená zlievareň: hala s galériami a žeriavom, veža so schodiskom, kotolňa, potrubný most a komín, ktorým sa dá preletieť. Sú v nej bežné prvky na indoor triky: okná a diery v stenách a streche, stĺpy na slalom, zavesená pneumatika a obruč, reťaze, rúry, úzke medzery, zvislé šachty na pády. Vo **Free flight** vyber v meste štart **Old foundry** a si priamo v jej bráne.
 
 ## Záznamy letov (Replays)
 Každý let sa nahráva sám. Po lekcii, pretekoch a minihre ho pozrieš tlačidlom **Watch the replay**, voľný let z ponuky pri pauze. Posledných osem letov ostáva v **Replays**, kým hru nezavrieš. Čo si chceš nechať, ulož cez **Save this flight** (v prehrávaní **F**).
@@ -122,6 +142,21 @@ Rozloženie je ako na FPV vysielačke, **Mode 2**:
 - V Angle nastavuje pravá páčka náklon, nie rýchlosť. Po pustení sa dron vyrovná a zabrzdí.
 - Netreba nič prepínať: hra poslúcha to, čoho sa dotkneš, a podľa toho zmení aj texty a obrázok dole. V lekciách tak vidíš, kam patria obe páčky.
 - Mŕtvu zónu a **expo** (jemnosť okolo stredu) aj citlivosť páčok zmeníš v nastaveniach, časť Steering. Keď ovládač počas letu odpojíš, hra sa zastaví.
+
+## RC vysielačka
+Hra pozná bežné RC vysielačky, ktoré sa k počítaču hlásia cez USB ako joystick: **RadioMaster, Jumper, TBS, FrSky** a ďalšie s EdgeTX alebo OpenTX, aj **BetaFPV, DJI, FlySky, Futaba, Spektrum** a USB prijímače pre simulátory.
+
+1. Zapni vysielačku a pripoj ju káblom. S EdgeTX vyber na jej displeji **USB Joystick (HID)**.
+2. Vysielačka s EdgeTX alebo OpenTX lieta hneď, v bežnom poradí kanálov AETR (roll, pitch, plyn, yaw).
+3. Inú vysielačku, iné poradie kanálov alebo prepínače nastavíš raz: **Controls**, záložka **RC transmitter**, **Calibrate**. Hra ťa prevedie pohybmi páčok a prepínačov, prepínače sa dajú vynechať. Pamätá si to pre každú vysielačku zvlášť.
+
+- Plyn je presne tam, kde je páčka: dole 0 %, hore 100 %, nevracia sa sám. Pred štartom ju daj celkom dole.
+- Na prepínače sa dá dať: znova do vzduchu, ponuka, späť na štart, kamera a spôsob ovládania. V ponuke sa pohybuješ pravou páčkou.
+- Mŕtvu zónu a expo má vysielačka v nastaveniach vlastné (**Steering**). Keď ju počas letu odpojíš, hra sa zastaví.
+- Záložka RC transmitter ukazuje naživo všetky kanály, takže hneď vidíš, čo z vysielačky prichádza.
+
+## Okuliare Meta Quest 2
+Hra zatiaľ nevie posielať obraz do okuliarov sama. Funguje cez plochu počítača: pripoj Quest cez **Quest Link** (kábel), **Air Link** alebo **Virtual Desktop**, otvor v ňom plochu, hru daj na celú obrazovku (**F11**) a plochu si zväčši pred seba. Obraz má vtedy o niečo väčšie oneskorenie ako monitor, kábel je rýchlejší ako Wi-Fi.
 
 ## Výkon drona a citlivosť (Settings)
 Nastavenia majú tri časti. Všetko začína na doterajších hodnotách, **Reset all settings** ich vráti.

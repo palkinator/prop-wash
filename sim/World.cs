@@ -59,7 +59,7 @@ namespace Wash {
     // ---------- wind ----------
     public double WindSpeed; public double WindFrom = 0.6; // mean at 10 m height; direction in radians
     readonly double[] gust = new double[3]; Random rnd = new Random(5);
-    public void Seed(int s) { rnd = new Random(s); Array.Clear(gust, 0, 3); }
+    public void Seed(int s) { rnd = new Random(s); Array.Clear(gust, 0, 3); clock = lee = 0; leeAt = V3.Zero; } // the same wind from the beginning
     public static double Normal(Random r) { return Math.Sqrt(-2*Math.Log(1 - r.NextDouble()))*Math.Cos(2*Math.PI*r.NextDouble()); }
     public void Blow(double dt) { // turbulence as filtered noise, slow and strong along the ground, quicker and weaker upwards
       double s = WindSpeed; for (int i = 0; i < 3; i++) { double tau = i < 2 ? 1.6 : 0.6, dev = s*(i < 2 ? 0.22 : 0.10); gust[i] += -gust[i]*dt/tau + dev*Math.Sqrt(2*dt/tau)*Normal(rnd); }

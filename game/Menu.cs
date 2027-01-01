@@ -11,7 +11,7 @@ namespace Wash {
 
     enum Page { None, Main, School, Races, Games, Fly, Replays, Drone, Controls, Settings, Pause, Result, Wait }
     // Row: up and down go from row to row, left and right along a row. Zone: 0 the list or the only column, 1 the buttons beside the list; up and down stay in a zone, left and right change it at the end of a row. Pick: one click only chooses, a double click is OK
-    class Item { public Rect2 R; public int Row, Zone; public bool Pick; public Action Ok, Focus; public Action<int> Adj; public Action<float> Set; }
+    class Item { public Rect2 R; public int Row, Zone; public bool Pick; public Action Ok, Focus; public Action<int> Adj; public Action<float> Set, Tap; } // Set: follows the mouse while it is held; Tap: once for every press. Both get the place along the item, 0 to 1
     readonly List<Item> items = new List<Item>(); readonly int[] kept = new int[Enum.GetValues<Page>().Length], door = { -1, -1 }; int focus, hover = -1, drag = -1, tick; Page page, under; ulong quiet; bool follow; // door: where the focus lands when it enters a zone; follow: the list scrolls to the focus
     HudState state = new HudState(); ModeStats[] stats = new ModeStats[0];
     const string keysHelp = "Arrows or slide the cap: choose, change     Enter or push the cap down: OK     Esc or button 1: back";
@@ -56,7 +56,7 @@ namespace Wash {
       if (m != null) { if (drag >= 0 && drag < items.Count) { Slide(items[drag], m.Position); return; } int h = Hit(m.Position); if (h != hover) { hover = h; QueueRedraw(); } return; }
       if (b == null) return; if (b.Pressed && (b.ButtonIndex == MouseButton.WheelUp || b.ButtonIndex == MouseButton.WheelDown)) { AcceptEvent(); top += b.ButtonIndex == MouseButton.WheelUp ? -2 : 2; Build(); return; }
       if (b.ButtonIndex != MouseButton.Left) return; AcceptEvent(); if (!b.Pressed) { drag = -1; return; }
-      int i = Hit(b.Position); if (i < 0) return; var it = items[i]; SetFocus(i); if (it.Set != null) { drag = i; Click(); Slide(it, b.Position); } else if (it.Ok != null && (!it.Pick || b.DoubleClick)) { Click(); it.Ok(); }
+      int i = Hit(b.Position); if (i < 0) return; var it = items[i]; SetFocus(i); if (it.Tap != null) { Click(); it.Tap((b.Position.X - it.R.Position.X)/it.R.Size.X); } else if (it.Set != null) { drag = i; Click(); Slide(it, b.Position); } else if (it.Ok != null && (!it.Pick || b.DoubleClick)) { Click(); it.Ok(); }
       if (Open) Build();
     }
     void Slide(Item it, Vector2 p) { it.Set(Mathf.Clamp((p.X - it.R.Position.X)/it.R.Size.X, 0, 1)); Build(); }
@@ -87,6 +87,8 @@ namespace Wash {
       for (int i = 0; i < n; i++) { if (i == on) p.Fill(x + i*w, y, w, h, f ? Ui.Accent : chosen); else p.Box(x + i*w, y, w, h, Ui.Line); p.Text(names[i], x + i*w + w/2, y + h/2, 15, i == on ? Ui.Dark : Ui.Dim, 0, i == on); }
       if (f) p.Box(x - 3, y - 3, w*n + 6, h + 6, Ui.Accent); items[id].Set = v => pick(Math.Min(n - 1, (int)(v*n))); // mouse: position along the row
     }
+    // one of many names, changed with left and right or with the two arrows
+    void Step(Pen p, int id, float x, float y, float w, float h, string name, Action<int> by) { bool f = id == focus; items[id].R = p.Rect(x, y, w, h); p.Fill(x, y, w, h, selFill); p.Box(x, y, w, h, f ? Ui.Accent : Ui.Line); if (f) p.Box(x + 1, y + 1, w - 2, h - 2, Ui.Accent); foreach (int k in new[] { -1, 1 }) p.Text(k < 0 ? "<" : ">", k < 0 ? x + 16 : x + w - 16, y + h/2, 17, f ? Ui.Accent : Ui.Dim, 0, true); p.Text(name, x + w/2, y + h/2, 16, Ui.Text, 0, f); items[id].Tap = v => by(v < 0.5f ? -1 : 1); }
     // a list that may be longer than its place: which lines are to be seen, and how high one is. 'at': the line that must be visible after the focus has moved
     int top; void Roll(Pen p, float x, float y, float w, float h, int n, int at, out int from, out int to, out float step) {
       step = Math.Clamp(h/Math.Max(1, n), 24, 30); int room = (int)(h/step + 0.01f); if (follow) { if (at - 1 < top) top = at - 1; if (at + 1 > top + room - 1) top = at + 2 - room; } top = Math.Clamp(top, 0, Math.Max(0, n - room)); from = top; to = Math.Min(n, top + room);
@@ -104,7 +106,7 @@ namespace Wash {
     // ---------- start ----------
     void MainPage(Pen p) {
       const float x = 40, w = 360; p.Text("PROP WASH", x, 56, 40, Ui.Text, -1, true); p.Text("One drone, a meadow and a city.", x, 94, 16, Ui.Dim); float y = 126; int n = School.All.Count, passed = School.All.Count(l => Stars(l.Id) > 0), medals = Courses.All.Count(c => Math.Max(Mine(c.Id, Mode.Acro).Medal, Mine(c.Id, Mode.Angle).Medal) > 0), won = Wash.Games.All.Count(g => Math.Max(Scored(g.Id, Mode.Acro).Medal, Scored(g.Id, Mode.Angle).Medal) > 0);
-      Line(p, x, ref y, w, 0, "Flight school", passed + " of " + n + " passed", () => OpenSchool()); Line(p, x, ref y, w, 1, "Races", medals + " of " + Courses.All.Count + " with a medal", () => OpenRaces()); Line(p, x, ref y, w, 2, "Games", won + " of " + Wash.Games.All.Count + " with a medal", () => OpenGames()); Line(p, x, ref y, w, 3, "Free flight", Settings.Place == Where.City && Settings.Mill ? fromNames[2] : In(Settings.Place), () => { Sub(Page.Fly); focus = 1 + (int)Settings.Mode; Build(); });
+      Line(p, x, ref y, w, 0, "Flight school", passed + " of " + n + " passed", () => OpenSchool()); Line(p, x, ref y, w, 1, "Races", medals + " of " + Courses.All.Count + " with a medal", () => OpenRaces()); Line(p, x, ref y, w, 2, "Games", won + " of " + Wash.Games.All.Count + " with a medal", () => OpenGames()); Line(p, x, ref y, w, 3, "Free flight", Settings.Place == Where.City && Settings.Start > 0 ? City.Starts[Settings.Start].Name : In(Settings.Place), () => { Sub(Page.Fly); focus = (Settings.Place == Where.City ? 2 : 1) + (int)Settings.Mode; Build(); });
       Line(p, x, ref y, w, 4, "Replays", Films == null || Films.Saved == 0 ? "" : Films.Saved + " saved", OpenReplays); y += 10;
       Line(p, x, ref y, w, 5, "Drone", Chosen == null ? "" : Chosen.Name, () => { Sub(Page.Drone); focus = Settings.Model; Build(); }); Line(p, x, ref y, w, 6, "Controls", "", () => Sub(Page.Controls)); Line(p, x, ref y, w, 7, "Settings", "", () => Sub(Page.Settings)); Line(p, x, ref y, w, 8, "Quit", "", () => Quit?.Invoke());
       p.Text("Arrows or slide the cap: choose", x, 676, 14, Ui.Dim); p.Text("Enter or push the cap down: OK", x, 698, 14, Ui.Dim); if (p.C != null) { float r = GetViewportRect().Size.X/p.S; p.Osd(p.Fit(Device ?? "", 16, r - Narrow - 40), r - 24, 30, 16, Ui.Text, 1); }

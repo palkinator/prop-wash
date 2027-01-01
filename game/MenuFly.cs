@@ -8,17 +8,18 @@ namespace Wash {
       return m == 0 ? "The cap sets how fast the drone turns, and nothing levels it. Let go and it stays tilted. For loops, rolls and gaps. Needs the most practice."
         : m == 1 ? "Slide the cap forward for speed, tilt it to lean, twist it to turn. Let go and the drone levels" + (Settings.Brake ? ", brakes and stops" : " and slides on") + ". It keeps its height by itself."
         : "No drone, only a camera that goes where the cap goes and stops when you let go. For looking around, or for carrying the drone to any place."; }
-    static readonly string[] placeTexts = { "Grass, trees, a shed and six gates. Wide and quiet.", "Streets, yards, a canal, towers and a building site, with traffic.", "The old foundry in the city: halls, roofs, a chimney. For flying indoors." }; static readonly string[] fromNames = { "Meadow", "City", "Foundry" };
+    static readonly string[] placeTexts = { "Grass, trees, a shed and six gates. Wide and quiet.", "" }; static readonly string[] fromNames = { "Meadow", "City" };
+    void From(Pen p, float x, float y, float w, int row) { var s = Settings; int n = City.Starts.Length; Action<int> by = d => { s.Start = ((s.Start + d)%n + n)%n; Changed(); }; int id = Add(p, new Item { Row = row, Adj = d => by(d), Ok = () => by(1) }, x, y, 0, 0); Step(p, id, x, y, w, 34, City.Starts[s.Start].Name, by); } // where in the city the drone takes off
     void FlyPage(Pen p) {
       var s = Settings; const float x = 40, w = 552, ch = 94; p.Text("FREE FLIGHT", x, 48, 30, Ui.Text, -1, true); p.Text("No task, no clock.", x, 78, 16, Ui.Dim);
-      Head(p, "PLACE", x, 108, w); int from = s.Place == Where.City && s.Mill ? 2 : (int)s.Place; Action<int> place = v => { v = Math.Clamp(v, 0, 2); if (from == v) return; s.Place = (Where)Math.Min(v, 1); s.Mill = v == 2; Changed(); }; int pid = Add(p, new Item { Row = 0, Adj = d => place(from + d), Ok = () => place((from + 1)%3) }, x, 0, 0, 0); Seg(p, pid, x, 130, w/3, 36, fromNames, from, place); p.Text(placeTexts[from], x, 184, 15, Ui.Text);
+      Head(p, "PLACE", x, 108, w); int from = (int)s.Place, more = from; Action<int> place = v => { v = Math.Clamp(v, 0, 1); if (from == v) return; s.Place = (Where)v; Changed(); }; int pid = Add(p, new Item { Row = 0, Adj = d => place(from + d), Ok = () => place(1 - from) }, x, 0, 0, 0); Seg(p, pid, x, 126, w/2, 34, fromNames, from, place); if (from == 1) { From(p, x, 167, w/2 - 1, 1); p.Text(City.Starts[s.Start].Text, x + w/2 + 14, 184, 15, Ui.Text); } else p.Text(placeTexts[from], x, 184, 15, Ui.Text);
       Head(p, "WAY OF STEERING", x, 216, w); float y = 237;
       for (int i = 0; i < 3; i++, y += ch + 8) {
-        int m = i; int id = Add(p, new Item { Row = i + 1, Ok = () => { Pick((Mode)m); Fly?.Invoke((Mode)m); } }, x, y, w, ch); bool f = id == focus, sel = (int)s.Mode == i;
+        int m = i; int id = Add(p, new Item { Row = i + 1 + more, Ok = () => { Pick((Mode)m); Fly?.Invoke((Mode)m); } }, x, y, w, ch); bool f = id == focus, sel = (int)s.Mode == i;
         p.Fill(x, y, w, ch, f ? focusFill : id == hover ? hoverFill : selFill); if (f) p.Fill(x, y, 4, ch, Ui.Accent); p.Text(wayNames[i], x + 18, y + 20, 20, Ui.Text, -1, true); p.Text(sel ? "flown last" : "", x + w - 14, y + 20, 14, Ui.Dim, 1); p.Para(Way(i), x + 18, y + 46, w - 34, 15, 20, Ui.Text, 3);
       }
-      y = 556; p.Text("THROTTLE WHEN YOU LET GO, ACRO AND ANGLE", x, y, 14, Ui.Dim, -1, true); Throttle(p, x, y + 14, 180, 4); p.Text(pad && (s.PadFull || Desk.InUse) ? "Not used: stick is throttle." : s.Hold ? "Lifting changes it." : "The centre is hover.", x + 376, y + 31, 15, Ui.Text);
-      Button(p, x, 630, 140, "Back", 5, Return); p.Text("Arrows or slide the cap: choose     Enter or push the cap down: fly", x, 698, 14, Ui.Dim);
+      y = 556; p.Text("THROTTLE WHEN YOU LET GO, ACRO AND ANGLE", x, y, 14, Ui.Dim, -1, true); Throttle(p, x, y + 14, 180, 4 + more); p.Text(pad && (s.PadFull || Desk.InUse) ? "Not used: stick is throttle." : s.Hold ? "Lifting changes it." : "The centre is hover.", x + 376, y + 31, 15, Ui.Text);
+      Button(p, x, 630, 140, "Back", 5 + more, Return); p.Text("Arrows or slide the cap: choose     Enter or push the cap down: fly", x, 698, 14, Ui.Dim);
     }
     void Throttle(Pen p, float x, float y, float w, int row) { var s = Settings; Action<bool> hold = v => { if (v != s.Hold) { s.Hold = v; Changed(); } }; int id = Add(p, new Item { Row = row, Adj = d => hold(d > 0), Ok = () => hold(!s.Hold) }, x, y, 0, 0); Seg(p, id, x, y, w, 34, holds, s.Hold ? 1 : 0, i => hold(i == 1)); }
 
@@ -31,6 +32,7 @@ namespace Wash {
         var s = Settings; y += 18; p.Text("WAY OF STEERING", x, y, 14, Ui.Dim, -1, true); y += 16; int id = Add(p, new Item { Row = row++, Adj = d => Pick((Mode)Math.Clamp((int)s.Mode + d, 0, 2)), Ok = () => Pick((Mode)(((int)s.Mode + 1)%3)) }, x, y, 0, 0); Seg(p, id, x, y, w/3, 34, Ui.Modes, (int)s.Mode, i => Pick((Mode)i));
         p.Para(s.Mode == Mode.Angle && !s.Brake ? "The cap sets how far it tilts and how fast it flies. Let go: levels, slides on." : wayPause[(int)s.Mode], x, y + 53, w, 15, 20, Ui.Text, 2); y += 108;
         p.Text("THROTTLE WHEN YOU LET GO", x, y, 14, Ui.Dim, -1, true); y += 16; Throttle(p, x, y, w/2, row++); p.Text(s.Mode == Mode.Free ? "No effect on the free camera." : pad && (s.PadFull || Desk.InUse) ? "Not used: the left stick itself is the throttle." : s.Hold ? "Lifting the cap changes the throttle, it stays there." : "The centre of the cap always carries the drone.", x, y + 53, 15, s.Mode == Mode.Free ? Ui.Dim : Ui.Text); y += 86;
+        if (s.Place == Where.City) { p.Text("PAD", x, y + 17, 14, Ui.Dim, -1, true); From(p, x + 56, y, w - 56, row++); y += 44; }
         button(s.Mode == Mode.Free ? "Back to the pad" : "Back to the pad, new battery", () => ToPad?.Invoke());
       } else if (lesson != null) {
         button(state.Watching ? "Show it again" : "Start again", () => Again?.Invoke()); if (state.Watching) button("Fly it yourself", () => Begin(t.Id, false)); else button("Watch the teacher", () => Begin(t.Id, true)); button("List of lessons", () => OpenSchool(t.Id));
