@@ -59,7 +59,7 @@ Mesto je plné miest na freestyle. Všetko, čo vyzerá ako otvor, je naozaj vo�
 
 | Kde | Čo tam je |
 |---|---|
-| **Container yard**, severozápad | tunel z kontajnerov s dierou v streche, štrbina medzi kontajnermi, brána, kontajner visiaci na žeriave; na streche vedľa veľký nápis na slalom pomedzi stĺpy |
+| **Container yard**, severozápad | stojaca pneumatika z nakladača, cez ktorú sa dá preletieť, tunel z kontajnerov s dierou v streche, štrbina medzi kontajnermi, brána, kontajner visiaci na žeriave; na streche vedľa veľký nápis na slalom pomedzi stĺpy |
 | **North estate**, **West estate**, **South estate** | prejazdy cez paneláky tri poschodia vysoké, mosty medzi domami, ihrisko bez sietí, detské ihrisko tesne nad zemou, otvorené sušiarne na strechách |
 | **South estate** | svetlík: tri plošiny s dierami nad sebou, pád z 36 m medzi domami |
 | **Lift tower**, severovýchod | otvorená výťahová veža na pády a domy podopreté trámami na slalom |
@@ -69,7 +69,7 @@ Mesto je plné miest na freestyle. Všetko, čo vyzerá ako otvor, je naozaj vo�
 | **Ruined house** v Long yard | poschodový dom bez strechy, garáže s vybúranými stenami a dierou v streche |
 | dvory | pavlače a silá, arkády, sklená strecha s dierami, preliezačka, skleník, rámy s plátnom |
 | strechy | vodojem a otvorená strojovňa výťahu v jednej línii, pergola, kruhy, koruna na veži, solárne strechy na parkovisku, žeriavik nad hranou strechy (odtiaľ dole stenou rovno do točeného tunela), lávka umývačov okien |
-| mosty | presklený most nad ulicou a lávka nad železnicou, oba s vybitými oknami uprostred |
+| mosty | presklený most nad ulicou a lávka nad železnicou, oba s vybitými oknami uprostred; vletíš do nich z otvoreného konca, na druhom sú zavreté dvere |
 | ďalej | pódium na námestí s dierou v streche, točený tunel z rámov, rúry a kôš z ocele na stavbe, dvojposchodová hala v hrubej stavbe, ružové oblúky v parku, návestidlá nad železnicou |
 
 Každý otvor sa ráta aj v minihre **Trick run** (body za „Through …“).
@@ -160,10 +160,43 @@ Hra pozná bežné RC vysielačky, ktoré sa k počítaču hlásia cez USB ako j
 - Záložka RC transmitter ukazuje naživo všetky kanály, takže hneď vidíš, čo z vysielačky prichádza.
 
 ## Okuliare Meta Quest 2
-Hra zatiaľ nevie posielať obraz do okuliarov sama. Funguje cez plochu počítača: pripoj Quest cez **Quest Link** (kábel), **Air Link** alebo **Virtual Desktop**, otvor v ňom plochu, hru daj na celú obrazovku (**F11**) a plochu si zväčši pred seba. Obraz má vtedy o niečo väčšie oneskorenie ako monitor, kábel je rýchlejší ako Wi-Fi.
+Hra posiela obraz priamo do headsetu cez OpenXR a správa sa ako FPV okuliare: okolo je tma a pred očami máš obrazovku, ktorá ide s hlavou. Ponuky a záznamy sú na veľkej obrazovke, ktorá stojí v priestore.
+
+**Raz na začiatku:**
+1. Na počítač nainštaluj **Meta Horizon Link** a prihlás sa v ňom účtom z headsetu.
+2. V jeho nastaveniach otvor **General** a pri **OpenXR Runtime** ho nastav ako aktívny. Ak tam tá voľba nie je, v časti **Developer** najprv zapni **Developer Runtime Features**.
+
+**Pred každým lietaním:**
+1. Pripoj Quest káblom USB-C (aspoň 5 Gb/s), alebo cez Wi-Fi 5 GHz ako **Air Link**. Kábel má menšie oneskorenie.
+2. V headsete spusti **Link**.
+3. V hre otvor **Settings**, záložku **Goggles**, a vyber **Start in the headset**. Hra sa zavrie a otvorí sa znova v headsete.
+
+Namiesto programu od Mety sa dá použiť aj Steam Link so SteamVR alebo Virtual Desktop, aktívnym OpenXR musí byť vždy ten, ktorý používaš.
+
+- Lieta sa 3D myšou, Xbox ovládačom alebo vysielačkou ako doteraz. Ovládače z headsetu sa nepoužívajú. Ak lietaš klávesnicou, okno hry musí byť aktívne (klikni doň).
+- Na monitore beží ten istý obraz.
+- Keď headset zložíš, hra sa zastaví. Keď sa spojenie preruší, pokračuje v okne na monitore.
+- **Width** je šírka obrazovky: skutočné okuliare majú 44 až 54°, väčšia je skôr kino. **Place: In the room** ju nechá stáť v priestore, keď sa obzeráš.
+- Keď obraz trhá, zníž **Graphics quality**.
+- Späť na monitor: **Back to the monitor** na tej istej stránke. Bežné spustenie hry ide vždy na monitor.
+
+### Displej ako v okuliaroch
+V headsete vidíš údaje tak, ako ich do obrazu píše letový ovládač s Betaflightom. Na stránke **Goggles** ich položkou **As in FPV goggles** zapneš aj na monitore (**Always**) alebo celkom vypneš (**Never**).
+
+| Kde | Čo to je |
+|---|---|
+| vľavo hore | názov drona a režim: ACRO alebo ANGL |
+| hore v strede | kompas, pod ním šípka domov a vzdialenosť od štartu |
+| vpravo hore | LQ je kvalita spojenia v %, pod ním sila signálu v dBm |
+| v strede | stred obrazu a umelý horizont, naľavo rýchlosť, napravo výška a stúpanie |
+| vľavo dole | napätie batérie, napätie článku, prúd, spotrebované mAh |
+| vpravo dole | plyn v %, čas od zapnutia, čas letu |
+| celkom dole | riadok samotných okuliarov: kanál, dátový tok, oneskorenie, snímky za sekundu |
+
+Po pristátí sa na chvíľu ukáže štatistika letu. S obrazom **Analog** sú písmená väčšie a v strede obrazu, ako v starších okuliaroch.
 
 ## Výkon drona a citlivosť (Settings)
-Nastavenia majú tri časti. Všetko začína na doterajších hodnotách, **Reset all settings** ich vráti.
+Nastavenia majú štyri časti. Všetko začína na doterajších hodnotách, **Reset all settings** ich vráti.
 
 **Drone:** ako dron letí. Vpravo hneď vidíš, čo zmena spraví: ťah k hmotnosti, plyn vo visení, najvyššiu rýchlosť a výdrž batérie.
 
@@ -182,6 +215,8 @@ Nastavenia majú tri časti. Všetko začína na doterajších hodnotách, **Res
 **Steering:** citlivosť každého pohybu zvlášť, pre 3D myš (náklon, otočenie, zdvih, posun) aj pre ovládač (pravá páčka, otáčanie, plyn). K tomu mŕtva zóna a jemnosť okolo stredu. Graf ukazuje, koľko stupňov za sekundu dostaneš pri štvrtine, polovici a plnom pohybe.
 
 **Picture, world, sound:** kamera, vietor, poškodenie, preteky, zvuk a kvalita obrazu.
+
+**Goggles:** headset a displej ako v okuliaroch.
 
 ## Turtle mode
 Keď po náraze ležíš hore nohami, nemusíš hneď začínať znova:

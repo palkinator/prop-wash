@@ -60,3 +60,10 @@ Plain interface: no rounded corners, no gradients or shadows behind text boxes, 
 
 ## Lessons from the last game
 Report weaknesses first and plainly, even ones you think are small. Never loosen a check to make it pass. Look at your own pictures critically (things floating, sunk in, cut off, mirrored text). Say what you could not check.
+
+## Headset
+- Only with `--xr-mode on` (the game starts itself anew for it, `Main.Wear`), because Vulkan has to be made by the headset's runtime. Otherwise nothing of it is touched.
+- `game/Goggles.cs`: the whole game (layers `back` and `front` of Main) is drawn into `Stage`, 1920 x 1080. The window shows a copy, the mouse goes through it. `Sheet` shows the same picture for an `OpenXRCompositionLayerQuad`, because a layer takes its viewport's picture away. The 3D world of the headset is empty and black.
+- The stand-in headset, `tests/xr`: an OpenXR runtime in C# 5 for the compiler of Windows, and a door in IL that exports the one function the loader looks for. It writes the picture of every layer, its place, and what one eye would see.
+- `game/HudGoggles.cs`: the display of a flight controller, on a grid of 53 x 20 (digital) or 30 x 16 letters (analog).
+- `game/Desktop.cs`: windows of the program's own tests go to the first virtual desktop.

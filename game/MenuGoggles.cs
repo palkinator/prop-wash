@@ -15,8 +15,8 @@ namespace Wash {
       Choice(p, a, y, row++, "As in FPV goggles", new[] { "In headset", "Always", "Never" }, s.Osd, v => s.Osd = v, "The display that a flight controller writes into the picture, as in Betaflight, instead of the one of this game. In the FPV view only."); y += step;
 
       y = 130; Head(p, "HOW TO CONNECT A META QUEST", b, y, W); y += 30;
-      foreach (var t in new[] { "1.  Install Meta Horizon Link on this computer and sign in with the account of the headset.", "2.  In its settings, under General, make Meta Horizon Link the active OpenXR runtime.", "3.  Connect the headset with a USB 3 cable (Link), or over 5 GHz Wi-Fi (Air Link), and start Link in the headset.", "4.  Press Start in the headset on this page, then put it on." }) y = p.Para(t, b + 14, y, W - 14, 16, 22, Ui.Text, 3) + 10;
-      p.Para("Steam Link with SteamVR and Virtual Desktop work as well, as long as they are the active OpenXR runtime. You fly with the 3D mouse, the controller or the transmitter as always; the controllers of the headset are not used. The window on the monitor shows the same picture.", b + 14, y + 6, W - 14, 15, 21, Ui.Dim, 7);
+      foreach (var t in new[] { "1.  Install Meta Horizon Link on this computer and sign in with the account of the headset.", "2.  In its settings, under General, next to OpenXR Runtime, set it as active.", "3.  Connect the headset with a USB-C cable of at least 5 Gb/s, or over 5 GHz Wi-Fi (Air Link), and start Link in the headset.", "4.  Press Start in the headset on this page, then put it on." }) y = p.Para(t, b + 14, y, W - 14, 16, 22, Ui.Text, 3) + 10;
+      p.Para("Steam Link with SteamVR or Virtual Desktop can be used instead, if they are the active OpenXR runtime. You fly with the 3D mouse, the controller or the transmitter as always; the controllers of the headset are not used. The window on the monitor shows the same picture.", b + 14, y + 6, W - 14, 15, 21, Ui.Dim, 7);
     }
   }
 }
