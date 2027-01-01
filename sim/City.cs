@@ -21,7 +21,7 @@ namespace Wash {
 
     public City() {
       Where = Where.City; Name = "City"; Base(false); Near = 290; Far = 400; Edge = 300; Muffle = 0; Load(Open = Course.Town());
-      Houses(); Landmarks(); Waterside(); Viaduct(); Around(); Square(); Kerbside(); Foundry(); Furnish(); Index(); Load(new Course { Where = Where.City }); Load(Open); // the course again, now that the grid is there
+      Houses(); Landmarks(); Waterside(); Viaduct(); Around(); Square(); Kerbside(); Foundry(); Spots(); Furnish(); Index(); Load(new Course { Where = Where.City }); Load(Open); // the course again, now that the grid is there
     }
     // where the pilot has his pad and stands himself: on the square, or in the west gate of the old foundry
     public static readonly V3 Mill = new V3(126, -170, 0); public bool AtMill { get; private set; } public void Base(bool mill) { AtMill = mill; HomeYaw = 0; Home = mill ? On(Mill.X, Mill.Y) : On(0, 0); Watch = mill ? On(120.4, -168.6, 1.7) : On(-5, 1.5, 1.7); } public static bool IsMill(V3 start) { return Math.Abs(start.X - Mill.X) < 25 && Math.Abs(start.Y - Mill.Y) < 25; }
@@ -32,8 +32,8 @@ namespace Wash {
     void Hard(double x0, double x1, double y0, double y1, double z0, double z1, Stuff on = Stuff.Stone) { Solids.Add(Solid.Box(new Pose((x0 + x1)/2, (y0 + y1)/2, (z0 + z1)/2), new V3((x1 - x0)/2, (y1 - y0)/2, (z1 - z0)/2), on)); }      // solid only, somebody draws it
     void Slab(double x0, double x1, double y0, double y1, double z0, double z1, V3 ink, Stuff on = Stuff.Stone) { Put(new V3((x0 + x1)/2, (y0 + y1)/2, (z0 + z1)/2), Quat.Identity, new V3((x1 - x0)/2, (y1 - y0)/2, (z1 - z0)/2), on, ink); } // solid and drawn as it is
     void Gap(string name, double x, double y, double z, double deg, double w, double h) { Gaps.Add(new Gate { At = new Pose(new V3(x, y, z), Quat.Axis(V3.UZ, deg*Math.PI/180)), W = w, H = h, Look = Look.Open, Name = name }); }
-    void Build(House k, double x0, double x1, double y0, double y1, double z0, double z1, Top top = Top.Flat, double ridge = 0, double over = 0, bool razed = false) {
-      var b = new Block { Kind = k, Over = over, Top = top, Lo = new V3(x0, y0, z0), Hi = new V3(x1, y1, z1), Ridge = ridge, Look = r.Next(1000), Razed = razed }; plots.Add(b); if (razed) return; Blocks.Add(b); Hard(x0, x1, y0, y1, z0 < 1 ? -1 : z0, z1); const double t = 0.2, h = 0.8;
+    void Build(House k, double x0, double x1, double y0, double y1, double z0, double z1, Top top = Top.Flat, double ridge = 0, double over = 0, bool razed = false, int look = -1) {
+      var b = new Block { Kind = k, Over = over, Top = top, Lo = new V3(x0, y0, z0), Hi = new V3(x1, y1, z1), Ridge = ridge, Look = look < 0 ? r.Next(1000) : look, Razed = razed }; plots.Add(b); if (razed) return; Blocks.Add(b); Hard(x0, x1, y0, y1, z0 < 1 ? -1 : z0, z1); const double t = 0.2, h = 0.8;
       if (top == Top.Flat) { Hard(x0, x1, y0, y0 + t, z1, z1 + h); Hard(x0, x1, y1 - t, y1, z1, z1 + h); Hard(x0, x0 + t, y0, y1, z1, z1 + h); Hard(x1 - t, x1, y0, y1, z1, z1 + h); }
       if (top == Top.Gable) { // two slopes, 0.3 m over the walls, and steps inside so that nobody gets under the roof
         bool alongX = x1 - x0 >= y1 - y0; double w = (alongX ? y1 - y0 : x1 - x0)/2, l = (alongX ? x1 - x0 : y1 - y0)/2 + over, up = ridge - z1, a = Math.Atan2(up, w), half = Math.Sqrt(w*w + up*up)/2 + 0.2; var at = new Pose(new V3((x0 + x1)/2, (y0 + y1)/2, z1), alongX ? Quat.Identity : Quat.Axis(V3.UZ, Math.PI/2));
@@ -54,14 +54,14 @@ namespace Wash {
     void Houses() {
       const double no = double.NaN; // row by row from the south west; see the plan
       Build(House.Brick, -186, -170, -184, -132, 0, 12, Top.Gable, 17); Build(House.Brick, -164, -150, -184, -132, 0, 12, Top.Gable, 17); Build(House.Brick, -144, -130, -184, -132, 0, 12, Top.Gable, 17); // warehouses, passages of 6 m
-      Yard(House.Old, -110, -60, -186, -132, 11, 14, 19, -85, -85, no, no, "Miller's yard"); Build(House.Flats, 42, 54, -184, -132, 0, 36); Build(House.Flats, 64, 76, -184, -132, 0, 36); Build(House.Flats, 86, 98, -184, -132, 0, 36); // canyons of 10 m
+      Yard(House.Old, -110, -60, -186, -132, 11, 14, 19, -85, -85, no, no, "Miller's yard"); foreach (var (x, z, n) in new[] { (42, 18, "west"), (64, 15, "middle"), (86, 12, "east") }) Passage("Passage in the south, " + n, x, x + 12, -184, -132, 36, true, -163, -153, z, z + 9); // canyons of 10 m
       Build(House.Brick, 122, 186, -184, -152, 0, 9, razed: true); Build(House.Plain, 164, 184, -146, -134, 0, 6, razed: true); // now Works.cs
-      Build(House.Flats, -188, -132, -92, -78, 0, 27); Build(House.Flats, -188, -132, -64, -50, 0, 27); Yard(House.Old, -110, -60, -92, -50, 11, 15, 20, -85, -85, no, no, "Baker's yard");
+      Passage("Passage in the west, canal side", -188, -132, -92, -78, 27, false, -162, -152, 9, 18); Passage("Passage in the west, street side", -188, -132, -64, -50, 27, false, -168, -158, 6, 15); Yard(House.Old, -110, -60, -92, -50, 11, 15, 20, -85, -85, no, no, "Baker's yard");
       Build(House.Old, -40, 20, -92, -74.5, 0, 14, Top.Gable, 20); Build(House.Old, -40, 20, -69.5, -50, 0, 14, Top.Gable, 20); Build(House.Old, -22, -18, -74.5, -69.5, 6, 9, Top.Flat); Build(House.Old, 3, 6.5, -74.5, -69.5, 4.6, 7.4, Top.Flat); Gap("Narrow alley", -10, -72, 3.4, 0, 5, 6); // the alley between two rows, bridged twice
       Build(House.Brick, 42, 98, -90, -66, 0, 18); Build(House.Glass, 124, 150, -88, -54, 0, 44); Build(House.Glass, 150, 184, -84, -58, 0, 26);
       Yard(House.Old, -188, -130, -30, 30, 12, 15, 20, no, no, 0, 0, "Long yard"); Yard(House.Old, -110, -60, -30, 30, 12, 16, 21, no, no, 0, 0, "Mint yard"); // four arches in one line with the square and the market hall
       Build(House.Flats, -186, -172, 52, 108, 0, 30); Build(House.Flats, -150, -136, 52, 108, 0, 24); Build(House.Glass, 124, 184, 54, 80, 0, 24); Build(House.Glass, 124, 150, 80, 106, 0, 52);
-      Build(House.Brick, -186, -132, 134, 160, 0, 16); Yard(House.Old, -110, -60, 132, 188, 12, 15, 20, -85, no, no, no, "School yard"); Build(House.Flats, -38, 18, 136, 150, 0, 33); Build(House.Flats, -38, 18, 168, 182, 0, 33);
+      Build(House.Brick, -186, -132, 134, 160, 0, 16); Yard(House.Old, -110, -60, 132, 188, 12, 15, 20, -85, no, no, no, "School yard"); Passage("Passage in the north, railway side", -38, 18, 136, 150, 33, false, -16, -6, 9, 18); Passage("Passage in the north, far side", -38, 18, 168, 182, 33, false, -10, 0, 15, 24);
       Yard(House.Old, 40, 100, 132, 188, 12, 16, 21, 70, 70, no, no, "Tailor's yard"); Build(House.Flats, 122, 136, 134, 184, 0, 27); Build(House.Flats, 146, 160, 134, 184, 0, 27); Build(House.Flats, 170, 184, 134, 184, 0, 27);
       Billboard(130, 67, 24, 180); Billboard(90, -78, 18, 90);
     }

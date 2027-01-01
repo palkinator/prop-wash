@@ -11,6 +11,7 @@ namespace Wash {
     bool Allowed(V3 p, double r, bool street) {
       if (Math.Abs(p.Y) < 6.5 && p.Z < 6 || Math.Abs(p.Y - Canal) < 9.6 + r) return false; if (street && (Near1(SX, p.X) < 5.25 || Near1(SY, p.Y) < 5.25)) return false;
       foreach (var g in Gaps) { V3 q = g.At.Inv*(p + V3.UZ); if (Math.Abs(q.X) < (g.Name.EndsWith(" arch") ? 14 : 4.5) + r && /* the pose of an arch is in the middle of a passage 11 to 12 m deep */ Math.Abs(q.Y) < g.W/2 + 0.6 + r && Math.Abs(q.Z) < g.H/2 + 1.6) return false; }
+      foreach (var k in Keep) if (p.X > k.X0 - r && p.X < k.X1 + r && p.Y > k.Y0 - r && p.Y < k.Y1 + r) return false;
       if (street) { foreach (var l in Lamps) if (new V3(l.P.X - p.X, l.P.Y - p.Y, 0).Len < r + 0.5) return false; foreach (var b in Blocks) if (b.Lo.Z < 3 && p.X > b.Lo.X - 0.15 && p.X < b.Hi.X + 0.15 && p.Y > b.Lo.Y - 0.15 && p.Y < b.Hi.Y + 0.15) return false; }
       foreach (var f in Fittings) if (Math.Abs(f.At.P.Z - p.Z) < 3 && new V3(f.At.P.X - p.X, f.At.P.Y - p.Y, 0).Len < r + Room(f.Kind)) return false; return true;
     }

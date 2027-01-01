@@ -4,7 +4,7 @@
 namespace Wash {
   using System; using System.Collections.Generic;
 
-  public enum Finish { Concrete, Brick, Plaster, Sheet, Glass, Felt, Rust, Paint, Wood, Grate }
+  public enum Finish { Concrete, Brick, Plaster, Sheet, Glass, Felt, Rust, Paint, Wood, Grate, Cloth, Solar, Ashlar, Clean } // Ashlar: cut stone; Clean: concrete without stains
   public class Piece { // Half: half sizes along the axes of At. Round: a drum along Z with domed ends, Half.X its radius, Half.Z half its length without the domes. Gable: triangle over the wall, Z its middle height
     public Pose At; public V3 Half, Ink; public Finish Skin, Lo, Hi; public int Thin = -1, Hide, Rim; public bool Round, Gable, Mark; // Mark: yellow and black stripes all over. Lo, Hi: the skins of the two large sides across the axis Thin; Hide: sides nobody sees (bits -x +x -y +y -z +z); Rim: sides at the outer border of a wall or floor, not at one of its openings
   }
@@ -130,9 +130,9 @@ namespace Wash {
       // pipe bridge along the yard on three frames
       foreach (double y in new[] { -150.0, -141, -135.6 }) { foreach (double x in new[] { 143.8, 148.8 }) Lay(x - 0.15, x + 0.15, y - 0.15, y + 0.15, 0, 5.8, Finish.Rust, corr, 48, Stuff.Metal); Lay(143.4, 149.2, y - 0.15, y + 0.15, 5.8, 6.1, Finish.Rust, corr, 0, Stuff.Metal); Gap("Pipe bridge " + (y < -145 ? "one" : y < -138 ? "two" : "three"), 146.3, y, 3.0, 90, 4.7, 5.2); } foreach (var (x, r) in new[] { (145.0, 0.32), (146.1, 0.32), (147.4, 0.20) }) Pole(new V3(x, -153.9, 6.1 + r), new V3(x, -133.4, 6.1 + r), r, Stuff.Metal, r > 0.3 ? new V3(0.46, 0.46, 0.43) : corr);
       // a piece of pipe that was never built in: 3 m wide inside, 11 m long
-      { V3 c = new V3(137.2, -131.6, Kerb + 1.55); const double R = 1.62; for (int i = 0; i < 14; i++) { double a = 2*Math.PI*(i + 0.5)/14; Solids.Add(Solid.Box(new Pose(c + new V3(0, R*Math.Cos(a), R*Math.Sin(a)), Quat.Axis(V3.UX, a - Math.PI/2)), new V3(5.5, R*Math.Tan(Math.PI/14) + 0.02, 0.07), Stuff.Metal)); } Drains.Add((c, 5.5, R)); Gap("Pipe in the yard", c.X, c.Y, c.Z, 0, 2.2, 2.2); }
+      { V3 c = new V3(137.2, -131.6, Kerb + 1.55); Drain(c, 5.5, 1.62); Gap("Pipe in the yard", c.X, c.Y, c.Z, 0, 2.2, 2.2); }
       foreach (var (x, y, s) in new[] { (155.5, -133.5, 0.6), (156.8, -133.2, 0.5), (155.8, -133.6, 0.42) }) Lay(x - s, x + s, y - s, y + s, s < 0.45 ? Kerb + 1.2 : Kerb, (s < 0.45 ? Kerb + 1.2 : Kerb) + 2*s, Finish.Wood, new V3(0.44, 0.35, 0.24), 16, Stuff.Wood);
     }
-    public readonly List<(V3 C, double L, double R)> Drains = new List<(V3, double, double)>(); // middle, half length along x, radius of the middle of the 14 cm wall
+    public readonly List<(V3 C, double L, double R, double Deg)> Drains = new List<(V3, double, double, double)>(); // middle, half length along x, radius of the middle of the 14 cm wall, turned by
   }
 }
