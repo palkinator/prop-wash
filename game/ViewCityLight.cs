@@ -70,7 +70,7 @@ namespace Wash {
     }
     // the town from above, for what glass and water reflect: colour and height/100 m
     void PlanTown() {
-      const int n = PlanN; planPic = new byte[n*n*4]; Parallel.For(0, n, j => { double y = TownM/2 - (j + 0.5)*TownM/n; for (int i = 0; i < n; i++) { double x = (i + 0.5)*TownM/n - TownM/2; int o = (j*n + i)*4; bool road = City.Height(x, y) < 0.1; byte g = road ? (byte)96 : (byte)140; planPic[o] = g; planPic[o + 1] = g; planPic[o + 2] = (byte)(g - 4); planPic[o + 3] = Grain.B((float)(rays.Top(x, y)/100)); } });
+      const int n = PlanN; planPic = new byte[n*n*4]; Parallel.For(0, n, j => { double y = TownM/2 - (j + 0.5)*TownM/n; for (int i = 0; i < n; i++) { double x = (i + 0.5)*TownM/n - TownM/2; int o = (j*n + i)*4; bool road = City.Height(x, y) < 0.1; byte g = road ? (byte)96 : (byte)140; planPic[o] = g; planPic[o + 1] = g; planPic[o + 2] = (byte)(g - 4); planPic[o + 3] = City.Height(x, y) < -0.5 ? (byte)0 : Grain.B((float)(rays.Top(x, y)/100)); /* what hangs over the canal would stand in the water as a wall */ } });
       foreach (var b in Town.Blocks) { V3 c = InkOf(b)*255; for (int j = Math.Max(0, (int)((TownM/2 - b.Hi.Y)*n/TownM)); j <= Math.Min(n - 1, (int)((TownM/2 - b.Lo.Y)*n/TownM)); j++) for (int i = Math.Max(0, (int)((b.Lo.X + TownM/2)*n/TownM)); i <= Math.Min(n - 1, (int)((b.Hi.X + TownM/2)*n/TownM)); i++) { int o = (j*n + i)*4; planPic[o] = (byte)c.X; planPic[o + 1] = (byte)c.Y; planPic[o + 2] = (byte)c.Z; } }
     }
     // small things: sky and sun at every corner

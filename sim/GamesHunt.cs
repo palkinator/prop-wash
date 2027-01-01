@@ -13,6 +13,12 @@ namespace Wash {
       var c = new GameInfo { Id = "gaps", Name = "Gap hunt", Level = 3, Unit = "s", Bronze = 240, Silver = 130, Gold = 95,
         Text = "Twelve openings: arches, doors, bridges, a narrow alley, a steel frame on a crane. Fly through all of them, in any order and from either side, as quickly as you can. Touching a wall costs 2 seconds." };
       c.Make = (p, m) => new Openings(c, p, m); to.Add(c);
+      var e = new GameInfo { Id = "backyards", Name = "Back yards", Level = 4, Unit = "s", Bronze = 280, Silver = 160, Gold = 115,
+        Text = "Fourteen openings low down in the west: containers, a playground, a ruined house, garages, a glass roof. All of them in any order and from either side, as quickly as you can. Touching something costs 2 seconds." };
+      e.Make = (p, m) => new Openings(e, p, m, Openings.Yards) { Start = City.Pad("West estate"), Yaw = Math.PI }; to.Add(e);
+      var h = new GameInfo { Id = "highlow", Name = "High and low", Level = 5, Unit = "s", Bronze = 320, Silver = 180, Gold = 130,
+        Text = "Fourteen openings in the east, from a bridge 48 m up to the foot of a lift shaft: wells, rings on roofs, a chapel. Any order, either side, as quickly as you can. Touching something costs 2 seconds." };
+      h.Make = (p, m) => new Openings(h, p, m, Openings.Heights) { Start = City.Pad("South estate"), Yaw = -Math.PI/2 }; to.Add(h);
       var d = new GameInfo { Id = "tricks", Name = "Trick run", Level = 3, Only = Mode.Acro, Points = true, Seconds = 90, Unit = "points", Bronze = 1000, Silver = 3000, Gold = 8000, // in Angle the drone cannot turn over
         Text = "Rolls, flips, loops, dives, gaps, flying close to walls: all give points. A trick within 4 s of the last one counts double, the next triple, up to 5 times. Repeats count less. A crash costs what is not safe yet." };
       d.Make = (p, m) => new Tricks(d, p, m); to.Add(d);
@@ -94,6 +100,8 @@ namespace Wash.Hunts {
   class Openings : Timed {
     public static readonly string[] Names = { "Market hall, west door", "Market hall, east door", "Between the towers", "Mint yard, east arch", "Mint yard, west arch", "Under the railway, west", "Pavilion in the park", "Frame on the crane", "Building site, second floor", "Bridge three", "Under the footbridge", "Narrow alley" };
     public static readonly string[] Foundry = { "Foundry, under the bridge", "Foundry, through the press", "Foundry, east gate", "Foundry, loading door", "Foundry, under the conveyor", "Foundry, foot of the stairs", "Foundry, broken wall", "Foundry, aisle roof, south", "Foundry, roof hole, west", "Foundry, alley door", "Gallery", "Boiler house, roof hole", "Pipe in the yard", "Foundry, flue" };
+    public static readonly string[] Yards = { "Container tunnel, middle", "Container gate", "Hanging container", "Passage in the west, canal side", "Playground tower", "Playground hoops", "Ruin in the Long yard, inner wall", "Ruin in the Long yard, upper east side", "Garages, wall 3", "Glass roof of the Mint yard, middle", "Arcade, along", "Warehouse bridge two", "Warehouse bridge four", "Coal bridge, north end" };
+    public static readonly string[] Heights = { "Light well, top", "Light well, bottom", "Skywalk, middle", "Passage in the south, middle", "Old chapel, rose window", "Old chapel, through the roof", "Under the water tank", "Ring over the edge", "Over the skybridge", "Three rings, large", "Twisted tunnel, middle", "Open lift tower, top", "Open lift tower, foot", "Between the props, middle" };
     public const double Limit = 360, Fine = 2; readonly double[] reach; readonly bool[] done; readonly string[] goals; int wait; double sore, since = 9; public double Fines; // sore: seconds until the next touch counts; since: time since the last note
     public Openings(GameInfo g, Place p, Mode m, string[] which = null) : base(g, p, m, Limit) {
       var all = ((City)p).Gaps; foreach (string n in which ?? Names) { var x = all.Find(q => q.Name == n); if (x == null) throw new InvalidOperationException("no opening called " + n); Course.Gates.Add(x); Course.Order.Add(Course.Order.Count); } Of = Course.Gates.Count; done = new bool[Of]; reach = new double[Of]; goals = new string[Of];

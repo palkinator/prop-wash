@@ -62,7 +62,7 @@ namespace Wash {
     void Leave(Challenge c) { (field as City)?.Base(false); if (c is Game g) foreach (var x in g.Movers) field.Movers.Remove(x); }
     void Compete(string id, Mode m) { var c = Courses.Find(id); if (c == null || m == Mode.Free) return; Go(c.Where, () => { Leave(task); retry = () => Compete(id, m); coach = null; Enter(new Race(c, m, S.Rivals ? Courses.Rivals(rivals, id) : nobody, S.Ghost ? progress.BestRun(id, m) : null)); }); }
     void Enter(Challenge c) {
-      (field as City)?.Base(City.IsMill(c.Start)); task = c; demo = false; pilot = null; resultIn = 1.2; after = 0; Array.Clear(fc.Cap, 0, 6); menu.HideAll(); camera = Cam.Fpv; field.Load(c.Course); Apply(); drone.NewBattery(); drone.Repair(); double g = field.Ground(c.Start.X, c.Start.Y); fc.Mode = c.Mode; fc.Hold = Stays;
+      (field as City)?.Base(City.PadAt(c.Start)); task = c; demo = false; pilot = null; resultIn = 1.2; after = 0; Array.Clear(fc.Cap, 0, 6); menu.HideAll(); camera = Cam.Fpv; field.Load(c.Course); Apply(); drone.NewBattery(); drone.Repair(); double g = field.Ground(c.Start.X, c.Start.Y); fc.Mode = c.Mode; fc.Hold = Stays;
       if (c.Air) { drone.Place(new V3(c.Start.X, c.Start.Y, g + c.Start.Z), c.Yaw); fc.Airborne(); drone.V = drone.At.X*c.Speed; Warm(); } else { drone.Place(new V3(c.Start.X, c.Start.Y, g + Drone.Stand), c.Yaw); fc.Reset(); sound.Play("arm"); } air = 0; signal = 1; Fresh(); noteLeft = 0; NewFilm();
     }
     bool Stays { get { return S.Hold && !demo && coach == null && !(task is Lesson && task.Mode == Mode.Angle); } } // the texts of the Angle lessons say that the drone keeps its height when the cap is let go

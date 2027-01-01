@@ -17,5 +17,5 @@ void fragment() {
 	} else if (kind < 2.5) { float chip = smoothstep(0.575, 0.590, texture(noise, uv/2.3 + 0.37).g*0.55 + n2.g*0.30 + n1.b*0.15); left *= 1.0 - 0.9*chip; rough = 0.45; }
 	else { left *= 1.0 - k.g*smoothstep(0.40, 0.62, n2.g*0.55 + n3.g*0.45); h = n2.g*0.002; rough = 0.85; }
 	c *= (0.86 + 0.22*n1.r)*(1.0 - 0.34*smoothstep(0.45, 0.75, dust)); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15)))*vec3(1.05, 1.0, 0.92), 0.10 + 0.28*k.g); c = mix(c, vec3(0.055, 0.050, 0.042), 0.35*smoothstep(0.9, 0.1, wp.y)*n2.g*step(kind, 2.5)); // sooty, bleached, splashed at the foot
-	if (near > 0.0) n = bump(n, VERTEX, h*near); ALBEDO = c; NORMAL = n; ROUGHNESS = rough; SPECULAR = 0.3; AO = mix(0.44, 1.0, sky); AO_LIGHT_AFFECT = 0.0; ALPHA = clamp(left, 0.0, 1.0);
+	vec3 rough_ = bump(n, VERTEX, h*near); if (near > 0.0) n = rough_; ALBEDO = c; NORMAL = n; ROUGHNESS = rough; SPECULAR = 0.3; AO = mix(0.44, 1.0, sky); AO_LIGHT_AFFECT = 0.0; ALPHA = clamp(left, 0.0, 1.0);
 }

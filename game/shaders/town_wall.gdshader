@@ -106,7 +106,7 @@ void fragment() {
 		float rim = min(half_.x - abs(q.x), half_.y - abs(q.y)); if (back > 0.5) sky *= mix(1.0, 0.45 + 0.55*smoothstep(0.0, 0.35, rim), hole*near); else sky *= mix(1.0, 0.75 - 0.4*in2/max(dd, 0.01), hole);
 		c = mix(c, look, hole); relief *= 1.0 - hole; rough = mix(rough, mix(0.6, 0.05, pane), hole);
 	}
-	vec3 n = N; if (near > 0.0) n = bump(N, VERTEX, relief*near); if (hole > 0.0) n = normalize(mix(n, T*nn.x + B*nn.y + N*nn.z, hole));
+	vec3 n = N; vec3 rough_ = bump(N, VERTEX, relief*near); if (near > 0.0) n = rough_; if (hole > 0.0) n = normalize(mix(n, T*nn.x + B*nn.y + N*nn.z, hole));
 	c *= mix(0.72, 1.0, smoothstep(0.0, 0.5, uv.y + 0.2*n2.r)); // splashes and dirt at the foot
 	if (glass > 0.01) { // every pane hangs a little differently
 		vec2 tilt = (vec2(r2, r3) - 0.5)*0.010 + (n2.rg - 0.5)*0.004; 

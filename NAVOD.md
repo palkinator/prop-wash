@@ -38,6 +38,8 @@ Výsledok sa pamätá zvlášť pre Acro a Angle. Letí sa sám a bez vetra, na 
 | **Balloon hunt** | za 90 s prasknúť čo najviac balónov nad mestom; malé zlaté sú v úzkych miestach a dávajú trojnásobok |
 | **Balloons on the meadow** | to isté na lúke za 60 s |
 | **Gap hunt** | preletieť dvanásť otvorov v ľubovoľnom poradí čo najrýchlejšie; dotyk stojí 2 s |
+| **Back yards** | štrnásť otvorov nízko pri zemi na západe mesta: kontajnery, ihrisko, zrúcanina, garáže, sklená strecha |
+| **High and low** | štrnásť otvorov na východe, od mosta vo výške 48 m po pätu výťahovej šachty |
 | **Trick run** | 90 s trikov za body, len v Acro; rýchlo za sebou sa násobia, pád vezme body, ktoré ešte nie sú isté |
 | **Chase cam** | filmovať idúce auto: držať ho v obraze zo 4 až 15 m |
 | **Air mail** | rozviezť päť balíkov: nad plochou chvíľu visieť, doniesť ku kruhom a pustiť **tlačidlom 3** |
@@ -57,21 +59,23 @@ Mesto je plné miest na freestyle. Všetko, čo vyzerá ako otvor, je naozaj vo�
 
 | Kde | Čo tam je |
 |---|---|
-| **Container yard**, severozápad | tunel z kontajnerov s dierou v streche, úzka štrbina, brána, kontajner visiaci na žeriave |
-| **North estate**, **West estate**, **South estate** | prejazdy cez paneláky tri poschodia vysoké, mosty medzi domami, ihrisko bez sietí, detské ihrisko tesne nad zemou |
+| **Container yard**, severozápad | tunel z kontajnerov s dierou v streche, štrbina medzi kontajnermi, brána, kontajner visiaci na žeriave; na streche vedľa veľký nápis na slalom pomedzi stĺpy |
+| **North estate**, **West estate**, **South estate** | prejazdy cez paneláky tri poschodia vysoké, mosty medzi domami, ihrisko bez sietí, detské ihrisko tesne nad zemou, otvorené sušiarne na strechách |
 | **South estate** | svetlík: tri plošiny s dierami nad sebou, pád z 36 m medzi domami |
 | **Lift tower**, severovýchod | otvorená výťahová veža na pády a domy podopreté trámami na slalom |
-| **Warehouses** pri kanáli | plechové mosty v úzkej uličke, dopravník a uhoľný most ponad vodu |
-| **Old chapel** a kostol | kaplnka bez strechy s okrúhlym oknom, prelety popod oporné oblúky |
-| **Ruined house** v Long yard | poschodový dom bez strechy, garáže s vybúranými stenami |
+| **Warehouses** pri kanáli | plechové mosty v úzkej uličke (tretím sa dá preletieť aj dnu), dopravník s jazdným pruhom z oboch strán, uhoľný most ponad vodu |
+| kanál | zdvihnuté stavidlo (popod aj ponad), potrubie s oblúkom pred Miller's yard |
+| **Old chapel** a kostol | kaplnka bez strechy s okrúhlym oknom, zvyšok krížovej chodby so štyrmi oblúkmi na slalom, prelety popod oporné oblúky |
+| **Ruined house** v Long yard | poschodový dom bez strechy, garáže s vybúranými stenami a dierou v streche |
 | dvory | pavlače a silá, arkády, sklená strecha s dierami, preliezačka, skleník, rámy s plátnom |
-| strechy | vodojem, pergola, kruhy, koruna na veži, solárne strechy na parkovisku |
-| ďalej | točený tunel z rámov, rúry a kôš z ocele na stavbe, ružové oblúky v parku, návestidlá nad železnicou |
+| strechy | vodojem a otvorená strojovňa výťahu v jednej línii, pergola, kruhy, koruna na veži, solárne strechy na parkovisku, žeriavik nad hranou strechy (odtiaľ dole stenou rovno do točeného tunela), lávka umývačov okien |
+| mosty | presklený most nad ulicou a lávka nad železnicou, oba s vybitými oknami uprostred |
+| ďalej | pódium na námestí s dierou v streche, točený tunel z rámov, rúry a kôš z ocele na stavbe, dvojposchodová hala v hrubej stavbe, ružové oblúky v parku, návestidlá nad železnicou |
 
 Každý otvor sa ráta aj v minihre **Trick run** (body za „Through …“).
 
 ### Stará továreň
-Pri komíne stojí opustená zlievareň: hala s galériami a žeriavom, veža so schodiskom, kotolňa, potrubný most a komín, ktorým sa dá preletieť. Sú v nej bežné prvky na indoor triky: okná a diery v stenách a streche, stĺpy na slalom, zavesená pneumatika a obruč, reťaze, rúry, úzke medzery, zvislé šachty na pády. Vo **Free flight** vyber v meste štart **Old foundry** a si priamo v jej bráne.
+Pri komíne stojí opustená zlievareň: hala s galériami a žeriavom, veža so schodiskom, kotolňa, potrubný most a komín, ktorým sa dá preletieť. Sú v nej bežné prvky na indoor triky: okná a diery v stenách a streche, stĺpy na slalom, zavesená pneumatika a obruč, reťaze, rúry, úzke medzery, zvislé šachty na pády. Vo **Free flight** vyber v meste štart **Old foundry** a si priamo v jej bráne. Okolo areálu je plot: mreže od ulice, betónové dosky z juhu, pletivo z východu a zo severu. Je v ňom sedem otvorov (otvorené brány, vystrihnuté pletivo, chýbajúce dosky), takže pretekom ani príletom z ulice nestojí v ceste.
 
 ## Záznamy letov (Replays)
 Každý let sa nahráva sám. Po lekcii, pretekoch a minihre ho pozrieš tlačidlom **Watch the replay**, voľný let z ponuky pri pauze. Posledných osem letov ostáva v **Replays**, kým hru nezavrieš. Čo si chceš nechať, ulož cez **Save this flight** (v prehrávaní **F**).

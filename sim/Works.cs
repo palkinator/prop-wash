@@ -4,7 +4,7 @@
 namespace Wash {
   using System; using System.Collections.Generic;
 
-  public enum Finish { Concrete, Brick, Plaster, Sheet, Glass, Felt, Rust, Paint, Wood, Grate, Cloth, Solar, Ashlar, Clean } // Ashlar: cut stone; Clean: concrete without stains
+  public enum Finish { Concrete, Brick, Plaster, Sheet, Glass, Felt, Rust, Paint, Wood, Grate, Cloth, Solar, Ashlar, Clean, Net, Bars } // Ashlar: cut stone; Clean: concrete without stains; Net: wire netting, Bars: upright iron bars, both along the x of their piece
   public class Piece { // Half: half sizes along the axes of At. Round: a drum along Z with domed ends, Half.X its radius, Half.Z half its length without the domes. Gable: triangle over the wall, Z its middle height
     public Pose At; public V3 Half, Ink; public Finish Skin, Lo, Hi; public int Thin = -1, Hide, Rim; public bool Round, Gable, Mark; // Mark: yellow and black stripes all over. Lo, Hi: the skins of the two large sides across the axis Thin; Hide: sides nobody sees (bits -x +x -y +y -z +z); Rim: sides at the outer border of a wall or floor, not at one of its openings
   }

@@ -20,6 +20,9 @@ namespace Wash {
       Spray("T_smek", 122, -175.2, 1.52, w, b, 0.95, 0.45); Spray("B_grey", 122, -165.3, 1.30, w, b, 1, 0.3); Spray("smek", 122, -165.6, 1.15, w, b, 1, 0.1); Spray("dazo", 122, -163.0, 1.55, w, b, 0.9, 0.5); Spray("meta", 122, -179.3, 1.50, w, b, 0.9, 0.5);
       Spray("ozek", 136.95, -186, 1.55, so, b, 1, 0.4); Spray("ruen", 152.95, -186, 1.60, so, b, 1, 0.5); Spray("B_cream", 169.0, -186, 1.35, so, b, 0.62, 0.35); Spray("picus", 176.95, -186, 1.55, so, b, 1, 0.3);
       Spray("T_ruen", 186, -175.0, 1.45, e, b, 1, 0.5); Spray("tork", 186, -165.7, 1.45, e, b, 1, 0.35); Spray("smek2", 186, -163.9, 1.75, e, b, 1, 0.3);
+      // the slabs of the fence, towards the street and a few inside
+      Spray("T_tork", 128.6, City.FY0 - 0.07, 1.10, so, p, 0.68, 0.4); Spray("ruen", 134.4, City.FY0 - 0.07, 1.25, so, p, 1, 0.3); Spray("T_kes", 144.6, City.FY0 - 0.07, 1.12, so, p, 0.60, 0.3); Spray("B_grey", 155.4, City.FY0 - 0.07, 1.10, so, p, 0.8, 0.3); Spray("dazo", 155.6, City.FY0 - 0.07, 1.20, so, p, 0.9, 0.2); Spray("T_smek", 168.6, City.FY0 - 0.07, 1.12, so, p, 0.70, 0.45); Spray("picus", 174.2, City.FY0 - 0.07, 1.30, so, p, 1, 0.3); Spray("T_nmd", 187.6, City.FY0 - 0.07, 1.10, so, p, 0.78, 0.35);
+      Spray("kesor", 172.1, City.FY0 - 0.01, 1.20, no, p, 0.9, 0.4); Spray("smek2", 178.3, City.FY0 - 0.01, 1.20, no, p, 1, 0.3); Spray("nomad", 138.0, City.FY0 - 0.01, 1.25, no, p, 0.9, 0.35);
       // the alley and the yard
       Spray("P_ozek", 171.45, -146, 1.70, so, b, 1, 0.12); Spray("T_smk2", 162.35, -146, 1.40, so, b, 1, 0.35); Spray("ruen", 152.95, -154, 1.50, no, b, 1, 0.3); Spray("tork2", 145.0, -154, 1.60, no, b, 0.85, 0.3); Spray("kesor2", 169.05, -154, 1.45, no, b, 1, 0.45); Spray("smek", 177.05, -154, 1.55, no, b, 0.9, 0.5);
       Spray("T_tork", 160, -143.25, 1.60, w, b, 0.97, 0.4); Spray("T_kes", 160, -132.9, 1.60, w, b, 0.95, 0.55);

@@ -10,8 +10,9 @@ global uniform float wash_px;     // width of a pixel at 1 m
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }
 // interleaved gradient noise: even spread for fading by leaving pixels out
 float ign(vec2 p) { return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-// beyond the reach of the shadow map the shade computed at start takes over
-float sun_shade(float shadow, float baked, float depth) { return shadow*mix(1.0, baked, smoothstep(wash_far.x, wash_far.y, depth)); }
+// beyond the reach of the shadow map the shade computed at start takes over. Godot fades its own one out to full sun over the same metres: what it
+// has added there is taken off again. The product of both let a quarter of the sun through in the middle of them, a bright ring that went with the camera
+float sun_shade(float shadow, float baked, float depth) { return clamp(shadow - (1.0 - baked)*smoothstep(wash_far.x, wash_far.y, depth), 0.0, 1.0); }
 
 // Sunlight on grass. Not a surface but many thin blades: lit from behind they glow, and with the sun in the back one sees few shadows.
 // up: how much the sun looks down on the ground, face: at the blade itself, h: 0 root .. 1 tip

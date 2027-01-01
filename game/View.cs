@@ -40,7 +40,7 @@ namespace Wash {
     public override void _ExitTree() { RenderingServer.FramePostDraw -= Drawn; }
     void Build() {
       mine.Wait(); built = true; var s = G(SunDir);
-      sun = new DirectionalLight3D { LightColor = new Color(1f, 0.90f, 0.77f), LightEnergy = 2.9f, ShadowEnabled = true, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, DirectionalShadowFadeStart = 0.8f, ShadowBias = 0.03f, ShadowNormalBias = 1.2f, ShadowBlur = 0.8f, Basis = Basis.LookingAt(-s, Vector3.Up) }; AddChild(sun);
+      sun = new DirectionalLight3D { LightColor = new Color(1f, 0.90f, 0.77f), LightEnergy = 2.9f, ShadowEnabled = true, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, DirectionalShadowFadeStart = 0.8f, ShadowBias = 0.03f, ShadowNormalBias = 1.2f, ShadowBlur = 2.0f, Basis = Basis.LookingAt(-s, Vector3.Up) }; AddChild(sun);
       // the sky was painted by skybake.gdshader and saved (Main --paint); without the file the graphics card paints it now, strip by strip
       var ready = Repaint ? null : skyPic ??= LoadSky(); var wide = new Vector2I(SkyW, SkyH); if (ready == null) { paint = Shaded("skybake"); paint.SetShaderParameter("sun", s); paint.SetShaderParameter("band", Vector2.Zero); skyView = new SubViewport { Size = wide, UseHdr2D = true, TransparentBg = true, Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, RenderTargetClearMode = SubViewport.ClearMode.Never, HandleInputLocally = false, GuiDisableInput = true }; skyView.AddChild(new ColorRect { Material = paint, Size = wide }); AddChild(skyView); } else skyFrames = Bands + 3;
       skyMat = Shaded("sky"); skyMat.SetShaderParameter("sun", s); skyMat.SetShaderParameter("pano", ready ?? (Texture2D)skyView.GetTexture()); if (ready != null) { skyMat.SetShaderParameter("ready", 1f); skyMat.SetShaderParameter("gain", SkyGain); }
@@ -67,14 +67,14 @@ namespace Wash {
 
     void ApplyQuality() {
       var v = GetViewport(); int q = quality; v.Msaa3D = q == 0 ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa2X; v.ScreenSpaceAA = q == 0 ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled; v.UseTaa = false;
-      sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits; sun.DirectionalShadowMaxDistance = q == 0 ? 30 : q == 1 ? 40 : 48; sun.DirectionalShadowSplit1 = 0.10f; sun.DirectionalShadowBlendSplits = false; // further out the shade computed at start is enough
+      sun.DirectionalShadowMode = q > 0 ? DirectionalLight3D.ShadowMode.Parallel4Splits : DirectionalLight3D.ShadowMode.Parallel2Splits; sun.DirectionalShadowMaxDistance = q == 0 ? 30 : q == 1 ? 40 : 48; sun.DirectionalShadowSplit1 = sun.DirectionalShadowMode == DirectionalLight3D.ShadowMode.Parallel4Splits ? 0.07f : 0.10f; sun.DirectionalShadowSplit2 = 0.2f; sun.DirectionalShadowSplit3 = 0.5f; sun.DirectionalShadowBlendSplits = false; // further out the shade computed at start is enough
       RenderingServer.DirectionalShadowAtlasSetSize(q == 0 ? 2048 : q == 1 ? 2560 : 3584, true); RenderingServer.DirectionalSoftShadowFilterSetQuality(q == 0 ? RenderingServer.ShadowQuality.Hard : RenderingServer.ShadowQuality.SoftLow);
       shadeTo = sun.DirectionalShadowMaxDistance; string plain = q == 0 ? "PLAIN" : ""; foreach (var m in leafMat) m.Shader = Code("leaf", plain); flatMat.Shader = Code("faraway", plain); foreach (var l in layers) if (l.Inner > 0) l.Mat.Shader = Code("grass", l.Look + (q == 0 ? "\n#define PLAIN" : "")); // without multisampling soft edges are of no use
       TownQuality(); closeTo = q == 0 ? 14 : q == 1 ? 17 : 28; flatFrom = q == 0 ? 40 : q == 1 ? 48 : 64; flatTo = flatFrom*1.14; SowGrass();
     }
 
     // ---------- every frame ----------
-    double clock; V3 drift; ViewState now;
+    double clock; V3 drift; ViewState now; public V3 Detail = V3.Zero; // for pictures: the detailed ground is laid round a place so far from the camera, to see from above how it changes with the distance
     public void Sync(ViewState s, double dt) {
       if (!built) return; now = s; dt = Math.Clamp(dt, 0, 0.1); clock += dt; drift += new V3(s.Wind.X, s.Wind.Y, 0)*dt;
       if (skyFrames < Bands + 3 && drawn) { drawn = false; int k = skyFrames++; // one strip per picture really drawn, however often this is called
@@ -83,7 +83,7 @@ namespace Wash {
       cam.Transform = shot.At; cam.Fov = (float)shot.Fov;
       V3 eye = shot.Eye, body = s.Camera == Cam.Fpv || s.Free ? s.Eye.P : s.Drone.P, mid = V3.Lerp(eye, body, Math.Clamp((zoom - 1.6)/1.5, 0, 1)); // through the telephoto lens the detailed grass is wanted where the drone is
       double wind = new V3(s.Wind.X, s.Wind.Y, 0).Len; V3 w = wind > 0.05 ? s.Wind/wind : V3.UX; double push = 0; for (int i = 0; i < 4; i++) push += s.Push[i]; double down = Math.Clamp(s.Drone.Z.Z, 0, 1)*Math.Clamp(push/7, 0, 1.6)*Math.Exp(-Math.Max(0, s.Ground)/1.6); if (s.Free || s.Bare) down = 0;
-      RenderingServer.GlobalShaderParameterSet("wash_wind", new Vector4((float)w.X, (float)-w.Y, (float)wind, 0)); RenderingServer.GlobalShaderParameterSet("wash_drift", new Vector4((float)drift.X, (float)-drift.Y, (float)(clock%3600), 0)); var d = G(body); RenderingServer.GlobalShaderParameterSet("wash_drone", new Vector4(d.X, d.Y, d.Z, (float)Math.Min(1, down)));
+      RenderingServer.GlobalShaderParameterSet("wash_wind", new Vector4((float)w.X, (float)-w.Y, (float)wind, 0)); RenderingServer.GlobalShaderParameterSet("wash_drift", new Vector4((float)drift.X, (float)-drift.Y, (float)(clock%3600), 0)); mid += Detail; var d = G(body); RenderingServer.GlobalShaderParameterSet("wash_drone", new Vector4(d.X, d.Y, d.Z, (float)Math.Min(1, down)));
       double near = Math.Min(zoom, 370/flatTo); /* real trees stand only as far as 455 m from the pad; further out there are none to take the place of the flat ones */ var e = G(mid); RenderingServer.GlobalShaderParameterSet("wash_eye", new Vector4(e.X, e.Y, e.Z, (float)near)); RenderingServer.GlobalShaderParameterSet("wash_far", new Vector4((float)(shadeTo*0.8), (float)shadeTo, (float)flatFrom, (float)flatTo)); RenderingServer.GlobalShaderParameterSet("wash_px", (float)(2*tan/view.X));
       MoveGrass(mid); PickTrees(shot.At, shot.Fov*Math.PI/180, aspect, near); ShowDrone(s, dt); if (town) ShowTown(s, dt); else ShowThings(s, dt); ShowCourse(); ShowGuide(s, dt, tan); ShowStreet(s, dt); ShowPlay(s, dt);
     }
