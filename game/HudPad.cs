@@ -21,8 +21,8 @@ namespace Wash {
       float t = (float)Math.Clamp(double.IsFinite(st.Throttle) ? st.Throttle : 0, 0, 1)*B, hv = T + B - (float)Math.Clamp(double.IsFinite(st.Hover) ? st.Hover : 0, 0, 1)*B; if (t*p.S >= 0.5f) p.Fill(barX, T + B - t, 14, t, Ui.Text); p.Fill(barX - 5, hv - 1.5f, 24, 3, Ui.Dark); p.Fill(barX - 5, hv - 1, 24, 2, Lever ? Hov : Ui.Dim);
     }
     void PadFigures(Pen p) {
-      if (!Lever) return; if (Wanted(2) == 0 && Wanted(5) == 0) { float a = Ui.Width("throttle ", p.Px(14))/p.S + 3; a += p.Text(num[15].Get(st.Throttle*100, 0, " %"), leftT + a, 38, 14, Ui.Text); p.Text(", turns", leftT + a, 38, 14, Ui.Text); }
-      float b = p.Text(st.Direct ? "stick is throttle, " : st.Hold ? "let go: stays, " : "let go: ", leftT, 58, 14, Ui.Dim); b += p.Text("hover ", leftT + b, 58, 14, Hov); p.Text(num[16].Get(st.Hover*100, 0, " %"), leftT + b, 58, 14, Hov);
+      if (!Lever) return; if (Wanted(2) == 0 && Wanted(5) == 0) { float a = p.Width("throttle ", 14) + 3; a += p.Text(num[15].Get(st.Throttle*100, 0, " %"), leftT + a, 38, 14, Ui.Text, -1, Style.Plain); p.Text(", turns", leftT + a, 38, 14, Ui.Text); }
+      float b = p.Text(st.Direct ? "stick is throttle, " : st.Hold ? "let go: stays, " : "let go: ", leftT, 58, 14, Ui.Dim); b += p.Text("hover ", leftT + b, 58, 14, Hov); p.Text(num[16].Get(st.Hover*100, 0, " %"), leftT + b, 58, 14, Hov, -1, Style.Plain);
     }
   }
 }

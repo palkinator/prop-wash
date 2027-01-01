@@ -14,16 +14,16 @@ namespace Wash {
       bool c = g.Chain > 0 && g.Stage == Stage.Fly; if (chain.Visible != c) chain.Visible = c;
     }
     void PlaceGame() { chain.Place(left + (Fpv ? 0 : PanelW + 8) - 4, M + 76, 180, 44, s); bonus.Place(w/2 - 300, 130, 600, 40, s); } // with room for the dark edge of the letters
-    void PaintBonus(Pen p) { p.Osd(p.Fit(bonusText, 28, 580, true), 300, 20, 28, Ui.Accent, 0); }
-    void PaintChain(Pen p) { var g = Game; if (g == null) return; float a = 4 + p.Osd("x", 4, 20, 20, Ui.Accent) + 3; a += p.Osd(game1[0].Get(g.Chain, Math.Abs(g.Chain - Math.Round(g.Chain)) < 0.05 ? 0 : 1), a, 18, 26, Ui.Accent) + 10; const float bar = 96; p.Fill(a - 2, 14, bar + 4, 10, Ui.Edge); p.Fill(a, 16, bar, 6, Ui.Track); float k = (float)Math.Clamp(double.IsFinite(g.ChainLeft) ? g.ChainLeft : 0, 0, 1); if (k*bar*p.S >= 0.5f) p.Fill(a, 16, bar*k, 6, Ui.Accent); }
+    void PaintBonus(Pen p) { p.Osd(p.Fit(bonusText, 28, 580, Style.Call), 300, 20, 28, Ui.Accent, 0); }
+    void PaintChain(Pen p) { var g = Game; if (g == null) return; float a = 4 + p.Call("x", 4, 20, 20, Ui.Accent) + 3; a += p.Call(game1[0].Get(g.Chain, Math.Abs(g.Chain - Math.Round(g.Chain)) < 0.05 ? 0 : 1), a, 18, 26, Ui.Accent) + 10; const float bar = 96; p.Fill(a - 2, 14, bar + 4, 10, Ui.Edge); p.Fill(a, 16, bar, 6, Ui.Track); float k = (float)Math.Clamp(double.IsFinite(g.ChainLeft) ? g.ChainLeft : 0, 0, 1); if (k*bar*p.S >= 0.5f) p.Fill(a, 16, bar*k, 6, Ui.Accent); }
 
     void PaintGame(Pen p) {
       var g = Game; if (g == null || g.Stage == Stage.Count) return; bool done = g.Stage == Stage.Done; float x = left + (Fpv ? 0 : PanelW + 8), y = M + 18; var o = g.Info;
-      if (o.Points) { float a = p.Osd(game1[1].Get(g.Score, 0), x, y, 38, Ui.Text); p.Osd(Menu.Unit(o, g.Score), x + a + 8, y + 6, 18, Ui.Text); y += 34; }
-      if (g.Of > 0) { float big = o.Points ? 20 : 38, a = p.Osd(game1[2].Get(Math.Min(g.Done, g.Of), 0), x, y, big, Ui.Text), low = o.Points ? 1 : 6; a += p.Osd("of", x + a + 7, y + low, o.Points ? 16 : 18, Ui.Text) + 7; p.Osd(game1[3].Get(g.Of, 0), x + a + 6, y + low, o.Points ? 16 : 18, Ui.Text); }
-      y = M + 14; if (done) { p.Osd(g.Passed ? "FINISHED" : "GAME OVER", w/2, y + 8, 34, g.Passed ? Ui.Accent : Ui.Amber, 0); foreach (var q in p.Wrap(g.Result, 18, 640, 2, true)) { p.Osd(q, w/2, y + 42, 18, Ui.Text, 0); y += 23; } return; }
-      if (!string.IsNullOrEmpty(g.Goal)) { var t = p.Wrap(g.Goal, 23, 560, 2, true); foreach (var q in t) { p.Osd(q, w/2, y, 23, Ui.Text, 0); y += 27; } } bool first = st.Landed && !flown, up = st.Landed && !st.Crashed && !st.Off && !st.Recentre && g.Time > 1.2 && (first || string.IsNullOrEmpty(g.Hint)); // one thing at a time: first how to get into the air, then the hint of the game; later it may be about standing on something
-      string hint = up ? TakeOff() : first ? "" : g.Hint; if (!string.IsNullOrEmpty(hint)) foreach (var q in p.Wrap(hint, 17, 620, 2, true)) { p.Osd(q, w/2, y, 17, up ? Ui.Text : Ui.Amber, 0); y += 21; }
+      if (o.Points) { float a = p.Call(game1[1].Get(g.Score, 0), x, y, 38, Ui.Text); p.Call(Menu.Unit(o, g.Score), x + a + 8, y + 6, 18, Ui.Text); y += 34; }
+      if (g.Of > 0) { float big = o.Points ? 20 : 38, a = p.Call(game1[2].Get(Math.Min(g.Done, g.Of), 0), x, y, big, Ui.Text), low = o.Points ? 1 : 6; a += p.Call("of", x + a + 7, y + low, o.Points ? 16 : 18, Ui.Text) + 7; p.Call(game1[3].Get(g.Of, 0), x + a + 6, y + low, o.Points ? 16 : 18, Ui.Text); }
+      y = M + 14; if (done) { p.Osd(g.Passed ? "FINISHED" : "GAME OVER", w/2, y + 8, 34, g.Passed ? Ui.Accent : Ui.Amber, 0); foreach (var q in p.Wrap(g.Result, 18, 640, 2, Style.Call)) { p.Osd(q, w/2, y + 42, 18, Ui.Text, 0); y += 23; } return; }
+      if (!string.IsNullOrEmpty(g.Goal)) { var t = p.Wrap(g.Goal, 23, 560, 2, Style.Call); foreach (var q in t) { p.Osd(q, w/2, y, 23, Ui.Text, 0); y += 27; } } bool first = st.Landed && !flown, up = st.Landed && !st.Crashed && !st.Off && !st.Recentre && g.Time > 1.2 && (first || string.IsNullOrEmpty(g.Hint)); // one thing at a time: first how to get into the air, then the hint of the game; later it may be about standing on something
+      string hint = up ? TakeOff() : first ? "" : g.Hint; if (!string.IsNullOrEmpty(hint)) foreach (var q in p.Wrap(hint, 17, 620, 2, Style.Call)) { p.Osd(q, w/2, y, 17, up ? Ui.Text : Ui.Amber, 0); y += 21; }
       if (Useful(g)) p.Osd((st.Mouse ? "Space or button 3: " : "Space: ") + o.Press, w/2, h - M - (Strip ? StripH + 16 : 12), 17, Ui.Text, 0);
     }
     // is there something to do for button 3 now? A game with targets shows the one that is next as soon as there is a parcel for it; nothing is said twice when the hint already names the button

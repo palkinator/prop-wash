@@ -150,18 +150,10 @@ namespace Wash {
     public void Bolt(V3 p, V3 n, double rad = 0.010) { In(new Pose(p, Quat.LookZ(n, n.Perp)), () => Lathe(6, true, rad*1.0, 0, rad, rad*0.8, 0, rad*0.8)); }
     public void BoltRing(double R, int count, double z, double rad = 0.010, double phase = 0) { for (int i = 0; i < count; i++) Bolt(Cyl(R, phase + Tau*i/count, z), V3.UZ, rad); }
 
-    // ---------- lettering: strokes on the XY plane of p, centred, facing +Z ----------
-    static readonly Dictionary<char, string> Font = new Dictionary<char, string> {
-      {'A',"000416364440 0343"},{'B',"00063645443303 3342413000"},{'C',"4536160501103041"},{'D',"00063645413000"},{'E',"46060040 0333"},{'F',"460600 0333"},{'G',"45361605011030414323"},{'H',"0006 4046 0343"},{'I',"2026"},{'J',"4641301001"},{'K',"0006 460340"},{'L',"060040"},{'M',"0006234640"},
-      {'N',"00064046"},{'O',"100105163645413010"},{'P',"00063645443303"},{'Q',"100105163645413010 2240"},{'R',"00063645443303 2340"},{'S',"453616050413334241301001"},{'T',"0646 2026"},{'U',"060110304146"},{'V',"062046"},{'W',"0610233046"},{'X',"0046 0640"},{'Y',"062346 2320"},{'Z',"06460040"},
-      {'0',"100105163645413010 1135"},{'1',"152620 1030"},{'2',"05163645440040"},{'3',"05163645443313 334241301001"},{'4',"30360242"},{'5',"460603334241301001"},{'6',"4536160501103041423303"},{'7',"064610"},{'8',"13040516364544331302011030414233"},{'9',"01103041453616050413 1343"},{'-',"1333"},{'/',"0046"} };
-    public static double TextWidth(string s, double h) { return (s.Length*5.6 - 1.6)*h/6; }
-    // round > 0: bent around a cylinder of that radius whose axis is parallel to Y, so that letters lie on a curved wall
-    public void Text(string s, double h, Pose p, double round = 0, double fat = 0.075) {
-      double k = h/6, w = h*fat, x = -TextWidth(s, h)/2;
-      In(p, () => { foreach (char c in s.ToUpperInvariant()) { string f; if (Font.TryGetValue(c, out f)) foreach (string line in f.Split(' ')) for (int i = 0; i + 3 < line.Length; i += 2) {
-            V3 a = new V3(x + (line[i] - '0')*k, (line[i+1] - '0' - 3)*k, 0), e = new V3(x + (line[i+2] - '0')*k, (line[i+3] - '0' - 3)*k, 0), d = (e - a).Unit*w, n = new V3(-d.Y, d.X, 0); a -= d*0.8; e += d*0.8; if (round <= 0) Poly(V3.UZ, a - n, e - n, e + n, a + n); else { Func<V3, V3> bend = q => new V3(round*Math.Sin(q.X/round), q.Y, round*Math.Cos(q.X/round) - round); double m = (a.X + e.X)/2/round; Poly(new V3(Math.Sin(m), 0, Math.Cos(m)), bend(a - n), bend(e - n), bend(e + n), bend(a + n)); } }
-          x += 5.6*k; } });
+    // ---------- lettering on the XY plane of p, centred, facing +Z; h: height of a capital letter, see Letters.cs ----------
+    public static double TextWidth(string s, double h, Letters kind) { return Glyphs.Of(s, kind).W*h; }
+    public void Text(string s, double h, Pose p, Letters kind, double most = 1e9) { // most: no wider than that
+      var w = Glyphs.Of(s, kind); h = Math.Min(h, most/Math.Max(1e-9, w.W)); In(p, () => { Func<int, V3> at = i => new V3(w.P[w.I[i]].X*h, w.P[w.I[i]].Y*h, 0); for (int i = 0; i + 2 < w.I.Length; i += 3) Tri(at(i), at(i + 1), at(i + 2), V3.UZ, V3.UZ, V3.UZ); });
     }
   }
 }

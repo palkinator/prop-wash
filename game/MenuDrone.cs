@@ -17,7 +17,7 @@ namespace Wash {
       }
       float py = 104 + h + 30; var paints = Paints(Settings.Model); int row = n; Head(p, "PAINT", x, py, w); py += 24; float at = x;
       for (int i = 0; i < paints.Length; i++) { // as many beside each other as fit
-        int k = i; string t = p.Fit(paints[i], 15, w - 28, true); float bw = Math.Min(w, Ui.Width(t, p.Px(15), true)/p.S + 28); if (at > x && at + bw > x + w + 0.5f) { at = x; py += 40; row++; }
+        int k = i; string t = p.Fit(paints[i], 15, w - 28, true); float bw = Math.Min(w, p.Width(t, 15, true) + 28); if (at > x && at + bw > x + w + 0.5f) { at = x; py += 40; row++; }
         int id = Add(p, new Item { Row = row, Focus = () => Choose(Settings.Model, k), Ok = Return, Pick = true }, at, py, bw, 34); bool on = i == Settings.Paint, f = id == focus; if (on) p.Fill(at, py, bw, 34, f ? Ui.Accent : chosen); else p.Box(at, py, bw, 34, id == hover ? Ui.Dim : Ui.Line); p.Text(t, at + bw/2, py + 17, 15, on ? Ui.Dark : Ui.Dim, 0, on); at += bw + 8;
       }
       Button(p, x, 648, 140, "Back", row + 1, Return); standAt = p.Rect(px, 80, pw, ph); p.Fill(px, 80, pw, ph, new Color(0, 0, 0, 0.25f)); p.Box(px - 1, 79, pw + 2, ph + 2, Ui.Line);

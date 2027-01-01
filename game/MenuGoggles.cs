@@ -6,7 +6,7 @@ namespace Wash {
     public bool Worn; public string Headset = ""; public event Action<bool> Wear; // the game runs in the headset; what became of the last try; start anew with or without it
 
     void GogglesTab(Pen p, float a, float b, float step, ref int row) {
-      var s = Settings; float y = 130; Head(p, "VR HEADSET", a, y, W); y += 34; p.Text(Worn ? "The game runs in the headset." : "The game runs on the monitor.", a + 14, y, 16, Ui.Text); y += 30;
+      var s = Settings; float y = 130; Head(p, "VR HEADSET", a, y, W); y += 34; p.Say(Worn ? "The game runs in the headset." : "The game runs on the monitor.", a + 14, y, 16, Ui.Text); y += 30;
       int id = items.Count; Button(p, a + 14, y - 8, 250, Worn ? "Back to the monitor" : "Start in the headset", row++, () => Wear?.Invoke(!Worn), true); if (id == focus) help = Worn ? "The game closes and starts again in its window." : "The game closes and starts again in the headset. Quest Link has to run before."; y += 54; if (Headset != "") y = p.Para(Headset, a + 14, y, W - 28, 16, 22, Ui.Amber, 3) + 8;
       Head(p, "SCREEN IN THE HEADSET", a, y += 8, W); y += 34;
       Slider(p, a, y, row++, "Width", s.Screen, 36, 90, 2, 0, "\u00b0", v => s.Screen = v, "How much of your view the picture fills. Real goggles: 44 to 54 degrees. Larger is closer to a cinema."); y += step;

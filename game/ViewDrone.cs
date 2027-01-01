@@ -122,7 +122,7 @@ namespace Wash {
     }
     static void Battery(Shapes3 s, V3 c, V3 h, V3 band, string big = "6S", string amount = "1300", string rate = "100C", V3? wrap = null, V3? letters = null) {
       double hx = h.X, hy = h.Y; s.Grain = 0; s.Ink(wrap ?? new V3(0.10, 0.105, 0.115), Mat.Rubber); s.Box(c, h, 0.0038); s.Ink(band, Mat.Rubber); s.Box(c + new V3(0.0, 0, -0.0135*h.Z/0.021), new V3(hx - 0.004, hy + 0.0002, 0.0030), 0.0002);
-      foreach (int k in new[] { -1, 1 }) { V3 y = V3.UY*k; double f = h.Z/0.021; s.In(Turned(c + y*(hy + 0.00025), V3.UX*-k, V3.UZ), () => { s.Ink(letters ?? new V3(0.92, 0.92, 0.90), Mat.Rubber); s.Text(big, 0.0115*f, new Pose(-0.0235*hx/0.038, 0.0045*f, 0), 0, 0.095); s.Text(amount, 0.0070*f, new Pose(0.0235*hx/0.038, 0.0065*f, 0), 0, 0.095); s.Text(rate, 0.0042*f, new Pose(0.0235*hx/0.038, -0.0015*f, 0), 0, 0.09); }); }
+      foreach (int k in new[] { -1, 1 }) { V3 y = V3.UY*k; double f = h.Z/0.021; s.In(Turned(c + y*(hy + 0.00025), V3.UX*-k, V3.UZ), () => { s.Ink(letters ?? new V3(0.92, 0.92, 0.90), Mat.Rubber); s.Text(big, 0.0115*f, new Pose(-0.0235*hx/0.038, 0.0045*f, 0), Letters.Stencil); s.Text(amount, 0.0070*f, new Pose(0.0235*hx/0.038, 0.0065*f, 0), Letters.Road); s.Text(rate, 0.0042*f, new Pose(0.0235*hx/0.038, -0.0015*f, 0), Letters.Road); }); }
     }
     // loop around a battery and the plate it stands on, buckle on top; half: half its width
     static void Strap(Shapes3 s, double x, double hy, double low, double top, double half, V3 ink, V3 mark, Mat cloth = Mat.Cloth, V3? buckle = null) {

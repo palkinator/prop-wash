@@ -30,7 +30,7 @@ namespace Wash {
       int cell = Math.Clamp((int)Math.Round(st.Charge*6), 0, 6); bool low = (st.LowBattery || st.Empty) && !blinkOn; float up = lesson ? last - 3 : last; Color? warnInk = low ? Colors.Transparent : null; // in a lesson the picture of the cap needs the bottom
       Put(p, (char)(Bat0 + cell) + N(st.Volt, 1) + Volts, 1, up - 3, -1, warnInk); Put(p, Cel + N(st.CellVolt, 2) + Volts, 1, up - 2, -1, warnInk); Put(p, " " + N(st.Amp, 1) + Amps, 1, up - 1); Put(p, " " + N(st.UsedMah) + Mah, 1, up);
       Put(p, Thr + N(st.Throttle*100), r, up - 2, 1); Put(p, On + Mins(onTime), r, up - 1, 1); Put(p, Fly + Mins(st.Task != null ? st.Task.Time : st.Time), r, up, 1);
-      if (!lesson) { bool analog = st.Kind == 2; string own = analog ? "R4  5769 MHz" : "CH 4     " + N(Math.Round(50*Math.Clamp(st.Signal*1.15, 0.05, 1))) + " Mbps     " + (st.Lag == 0 ? "no delay" : N(st.Lag) + " ms") + "     " + N(st.Fps) + " fps"; p.Osd(own, w/2, h - 15, 14, Ui.Text, 0); } // the goggles' own line
+      if (!lesson) { bool analog = st.Kind == 2; string own = analog ? "R4  5769 MHz" : "CH 4     " + N(Math.Round(50*Math.Clamp(st.Signal*1.15, 0.05, 1))) + " Mbps     " + (st.Lag == 0 ? "no delay" : N(st.Lag) + " ms") + "     " + N(st.Fps) + " fps"; p.Text(own, w/2, h - 15, 14, Ui.Text, 0, Style.Plain, true); } // the goggles' own line
     }
     void PaintStats(Pen p) {
       float c = cols/2f, y = rows/2f - 5; Put(p, "--- STATS ---", c, y++, 0); var l = new (string, string)[] { ("ON TIME", Mins(onTime)), ("FLY TIME", Mins(airFor)), ("MAX SPEED", N(topSpeed) + Kmh), ("MAX ALTITUDE", N(topHigh) + Metre), ("MAX DISTANCE", N(topFar) + Metre), ("MIN BATTERY", N(lowCell, 2) + Volts), ("MAX CURRENT", N(topAmp) + Amps), ("USED", N(st.UsedMah) + Mah) };

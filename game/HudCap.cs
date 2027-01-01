@@ -24,7 +24,7 @@ namespace Wash {
         string a = Ask(i); bool on = does[m][i] != null, want = a != null; float x = textX[i]; if (i < 2) Field(p, i == 0 ? slideX : tiltX, on && (i == 1 || free), on, want);
         else if (i == 2) { if (p.C != null) { Vector2 c = Dial(p); p.C.DrawArc(c, 32*p.S, Mathf.DegToRad(-150), Mathf.DegToRad(-30), 24, want ? Ui.Amber : Ui.Dim, Mathf.Max(1.2f, (want ? 2 : 1.2f)*p.S), true); for (int k = -1; k <= 1; k++) { var d = Vector2.Up.Rotated(k*Mathf.Pi/3); p.Stroke(c + d*28*p.S, c + d*36*p.S, 1.2f, Ui.Dim); } } }
         else { p.Fill(liftX, T, 14, B, Ui.Track); if (want) p.Box(liftX - 2, T - 2, 18, B + 4, Ui.Amber); p.HLine(liftX - 3, T + B/2, 20, Ui.Dim); }
-        p.Text(names[i], x, 18, 14, want ? Ui.Amber : on ? Ui.Text : Ui.Off, -1, on || want);
+        p.Text(names[i], x, 18, 14, want ? Ui.Amber : on ? Ui.Text : Ui.Off, -1, Style.Head);
         if (want) p.Text(a, x, 39, 16, Ui.Amber, -1, true); else p.Text(on ? does[m][i] : "not used", x, 38, 14, !on ? Ui.Off : i == 3 && Lever ? Ui.Dim : Ui.Text);
         if (on && !(i == 3 && Lever)) p.Text(after[m][i], x, 58, 14, Ui.Dim); if (i > 0) p.VLine((i == 1 ? tiltX : i == 2 ? twistX : liftX) - 12, T, B, Ui.Line);
       }
@@ -50,7 +50,7 @@ namespace Wash {
     static void Frame(Pen p, float x, double r, double f) { Ring(p, p.At(x + B/2, T + B/2) + new Vector2((float)r, -(float)f)*(B/2 - 7)*p.S, 7.5f); }
     static void Ring(Pen p, Vector2 q, float half) { float e = half*p.S; p.C.DrawRect(new Rect2(q - new Vector2(e, e), new Vector2(2*e, 2*e)), Ui.Amber, false, Mathf.Max(1.5f, 2*p.S)); }
     void PaintFigures(Pen p) {
-      if (st.Pad) { PadFigures(p); return; } if (!Lever) return; float x = textX[3]; if (Wanted(2) == 0) p.Text(num[15].Get(st.Throttle*100, 0, " %"), x + Ui.Width("throttle ", p.Px(14))/p.S + 3, 38, 14, Ui.Text); float a = p.Text(st.Hold ? "let go: stays, " : "let go: ", x, 58, 14, Ui.Dim); p.Text(num[16].Get(st.Hover*100, 0, " %"), x + a + p.Text("hover ", x + a, 58, 14, Hov), 58, 14, Hov);
+      if (st.Pad) { PadFigures(p); return; } if (!Lever) return; float x = textX[3]; if (Wanted(2) == 0) p.Text(num[15].Get(st.Throttle*100, 0, " %"), x + p.Width("throttle ", 14) + 3, 38, 14, Ui.Text, -1, Style.Plain); float a = p.Text(st.Hold ? "let go: stays, " : "let go: ", x, 58, 14, Ui.Dim); p.Text(num[16].Get(st.Hover*100, 0, " %"), x + a + p.Text("hover ", x + a, 58, 14, Hov), 58, 14, Hov, -1, Style.Plain);
     }
   }
 }

@@ -86,7 +86,7 @@ namespace Wash {
     }
     // arrow to the pad, up = straight ahead; none when the pad is right below
     void Home(Pen p, float x, float y, float px, bool edge) {
-      string t = num[11].Get(st.Distance, 0, " m"); float tw = Ui.Width(t, p.Px(px), true)/p.S; bool arrow = st.Distance >= 3 && double.IsFinite(st.HomeTurn); p.Text(t, x + (arrow ? 16 : 0), y, px, Ui.Text, 0, true, edge); if (!arrow || p.C == null) return;
+      string t = num[11].Get(st.Distance, 0, " m"); float tw = p.Width(t, px, Style.Fly); bool arrow = st.Distance >= 3 && double.IsFinite(st.HomeTurn); p.Text(t, x + (arrow ? 16 : 0), y, px, Ui.Text, 0, Style.Fly, edge); if (!arrow || p.C == null) return;
       float cs = (float)Math.Cos(st.HomeTurn), sn = (float)Math.Sin(st.HomeTurn); Vector2 c = p.At(x - tw/2 - 6, y); for (int i = 0; i < 4; i++) { Vector2 v = arrowShape[i]*p.S; ring[i] = c + new Vector2(v.X*cs - v.Y*sn, v.X*sn + v.Y*cs); } ring[4] = ring[0];
       if (edge) p.C.DrawPolyline(ring, Ui.Edge, 4.5f*p.S, true); Array.Copy(ring, tip, 4); p.C.DrawColoredPolygon(tip, Ui.Text);
     }
@@ -96,11 +96,11 @@ namespace Wash {
     void PaintPanel(Pen p) {
       const float r = PanelW - 12; p.Fill(0, 0, PanelW, PanelH, Ui.Plate); p.Text(Ui.ModeCaps[(int)st.Mode], 12, 19, 18, Ui.Text, -1, true); p.Text(st.Watching ? "teacher" : st.Hold ? "throttle stays" : "", r, 20, 14, Ui.Dim, 1); p.HLine(0, 36, PanelW, Ui.Line);
       float y = 54; Row(p, ref y, "Time", Clock(), Ui.Text); Row(p, ref y, "Speed", num[12].Get(st.Speed, 0, " km/h"), Ui.Text); Row(p, ref y, "Height", num[13].Get(st.Height, st.Height < 9.95 ? 1 : 0, " m"), Ui.Text); Row(p, ref y, "Climb", num[14].Get(st.Climb, 1, " m/s", true), Ui.Text);
-      if (st.Camera == Cam.Ground) Row(p, ref y, "To the pad", num[11].Get(st.Distance, 0, " m"), Ui.Text); else { p.Text("To the pad", 12, y, 15, Ui.Dim); Home(p, r - Ui.Width(num[11].Get(st.Distance, 0, " m"), p.Px(15), true)/p.S/2 - (st.Distance >= 3 ? 16 : 0), y, 15, false); y += 21; } // from the ground an arrow relative to the nose means nothing
+      if (st.Camera == Cam.Ground) Row(p, ref y, "To the pad", num[11].Get(st.Distance, 0, " m"), Ui.Text); else { p.Text("To the pad", 12, y, 15, Ui.Dim); Home(p, r - p.Width(num[11].Get(st.Distance, 0, " m"), 15, Style.Fly)/2 - (st.Distance >= 3 ? 16 : 0), y, 15, false); y += 21; } // from the ground an arrow relative to the nose means nothing
       Row(p, ref y, "Throttle", num[5].Get(st.Throttle*100, 0, " %"), Ui.Text); Row(p, ref y, "Current", num[3].Get(st.Amp, 0, " A"), Ui.Text); Row(p, ref y, "Cell", num[1].Get(st.CellVolt, 2, " V"), Bat); Row(p, ref y, "Used", num[17].Get(st.UsedMah, 0, " mAh"), Bat);
-      p.Text(!st.Mouse ? "keyboard" : wash > 0 ? "" : st.Muted ? "sound off" : "", 12, y, 14, Ui.Dim); if (wash > 0) p.Text("in own wash", 12, y, 14, Ui.Amber); p.Text(num[7].Get(st.Fps, 0, " fps"), r, y, 14, Ui.Dim, 1);
+      p.Text(!st.Mouse ? "keyboard" : wash > 0 ? "" : st.Muted ? "sound off" : "", 12, y, 14, Ui.Dim); if (wash > 0) p.Text("in own wash", 12, y, 14, Ui.Amber); p.Text(num[7].Get(st.Fps, 0, " fps"), r, y, 14, Ui.Dim, 1, Style.Fly);
     }
-    static void Row(Pen p, ref float y, string label, string value, Color c) { p.Text(label, 12, y, 15, Ui.Dim); p.Text(value, PanelW - 12, y, 15, c, 1); y += 21; }
+    static void Row(Pen p, ref float y, string label, string value, Color c) { p.Text(label, 12, y, 15, Ui.Dim); p.Text(value, PanelW - 12, y, 15, c, 1, Style.Fly); y += 21; }
 
     // ---------- warnings and notes ----------
     readonly List<(string Text, Color C, string Hint, string Hint2)> list = new List<(string, Color, string, string)>();
@@ -122,6 +122,6 @@ namespace Wash {
       float y = h*(st.Task == null ? 0.19f : 0.29f), big = Fpv ? 26 : 22; if (Fpv) { y = h/2 - 34; foreach (var a in list) y -= big + 10 + (a.Hint != null ? 22 : 0) + (a.Hint2 != null ? 22 : 0); } // in the goggles just above the crosshair: there is mostly sky, below it lies the way
       foreach (var a in list) { if (!Osd) p.Osd(a.Text, w/2, y, big, a.C, 0); else if (blinkOn) Put(p, a.Text, cols/2f, y/ch - 0.5f, 0); y += big; if (a.Hint != null) { p.Osd(a.Hint, w/2, y, 17, Ui.Text, 0); y += 22; } if (a.Hint2 != null) { p.Osd(a.Hint2, w/2, y, 17, Ui.Text, 0); y += 22; } y += 10; }
     }
-    void PaintNote(Pen p) { float y = Game != null ? 184 : st.Task != null ? 168 : Loose ? 30 : Osd ? 3.6f*ch : Fpv ? 72 : 30; foreach (var l in p.Wrap(noteShown, 18, MidW, 2)) { p.Osd(l, w/2, y, 18, Ui.Text, 0); y += 24; } }
+    void PaintNote(Pen p) { float y = Game != null ? 184 : st.Task != null ? 168 : Loose ? 30 : Osd ? 3.6f*ch : Fpv ? 72 : 30; foreach (var l in p.Wrap(noteShown, 18, MidW, 2, Style.Call)) { p.Osd(l, w/2, y, 18, Ui.Text, 0); y += 24; } }
   }
 }

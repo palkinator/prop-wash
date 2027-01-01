@@ -14,12 +14,24 @@ The picture can go straight into a VR headset with OpenXR, a Meta Quest over Lin
 
 In the flight school a teacher can fly every lesson first and shows how the cap moves. The opponents in the races are recorded flights of the automatic pilot in the same physics. The games are about bursting balloons, finding gaps all over the city, tricks, filming a car, parcels, inspecting buildings, landing on a moving truck, and in the foundry putting out sparks, following another drone and finding its gaps. The six drones differ in their looks only, so times and medals count for all of them. Every flight is recorded and can be watched from the goggles, from behind, from beside the way or with a free camera, kept, and saved as a video (MP4, 1080p60 with sound). After a crash upside down the drone can turn itself over again, like the turtle mode of real flight controllers. Power, weight, turn rates and the sensitivity of every motion can be set; lessons, races and games fly with at most the standard drone.
 
-Hover throttle, top speed, battery life and the wobble in the drone's own wash all follow from a physical model of the motors, propellers, battery and air, see [docs/PHYSICS.md](docs/PHYSICS.md). Houses, vehicles, trees, grass, sounds and everything else are computed when the game starts; only the sky (`PropWash.exe -- --paint file.bin`) and the graffiti in the foundry (`tools/graffiti.py`) were painted beforehand. There are no downloaded assets.
+Hover throttle, top speed, battery life and the wobble in the drone's own wash all follow from a physical model of the motors, propellers, battery and air, see [docs/PHYSICS.md](docs/PHYSICS.md). Houses, vehicles, trees, grass, sounds and everything else are computed when the game starts; only the sky (`PropWash.exe -- --paint file.bin`) and the graffiti in the foundry (`tools/graffiti.py`) were painted beforehand. Nothing else was downloaded but the fonts, see [docs/FONTS.txt](docs/FONTS.txt).
 
 Keys and buttons: [NAVOD.md](NAVOD.md) (Slovak), or Controls in the game.
 
+## Install
+Návod po slovensky: [NAVOD.md, Inštalácia](NAVOD.md#inštalácia).
+
+Windows 10 or 11 (64-bit), a graphics card with up-to-date drivers and about 300 MB of space. Nothing else has to be installed.
+
+1. Sign in to GitHub and open the [latest release](https://github.com/palkinator/prop-wash/releases/latest). The project is private, without signing in the page answers 404.
+2. Under **Assets** click `PropWash-…-windows.zip`.
+3. Right-click the file, **Extract All**, and choose a folder, for example `Documents\Prop Wash`. Not `Program Files`, the game could not be updated there.
+4. Run `PropWash.exe`. If Windows says that it protected your PC, choose **More info**, **Run anyway**: the program is not signed.
+
+A 3D mouse, an Xbox controller or a transmitter only has to be plugged in; 3DxWare is not needed. To remove the game, delete its folder. Flights, times and settings lie in `%APPDATA%\Godot\app_userdata\Prop Wash`.
+
 ## Update
-`Update.cmd` next to the game compares it with the newest release here, downloads that and replaces the files. While the project is private it uses the GitHub CLI if that is signed in, otherwise the browser.
+Close the game and double-click `Update.cmd` next to it. It compares the game with the latest release, downloads that and replaces the files. While the project is private it uses the GitHub CLI if that is signed in, otherwise the browser. In an empty folder it downloads the whole game.
 
 ## Build
 Windows, .NET SDK 10 and Godot 4.8 (.NET version). Put the Godot export templates into `tools/templates`, then run `Build.ps1`. The game appears in `dist\Prop Wash`; `Build.ps1 -Zip` also packs it for a release. The number of the version is `config/version` in `project.godot`.
