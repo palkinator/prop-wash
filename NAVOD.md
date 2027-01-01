@@ -5,11 +5,13 @@ Realistický FPV dron na 3D myš, Xbox ovládač alebo RC vysielačku: letecká 
 ## Inštalácia
 Treba Windows 10 alebo 11 (64-bitový), grafickú kartu s aktuálnymi ovládačmi a asi 300 MB miesta. Nič ďalšie sa neinštaluje.
 
-1. Prihlás sa na GitHub a otvor [poslednú verziu hry](https://github.com/palkinator/prop-wash/releases/latest). Projekt je súkromný, bez prihlásenia stránka ukáže chybu 404.
+1. Otvor [poslednú verziu hry](https://github.com/palkinator/prop-wash/releases/latest). Účet na GitHube netreba.
 2. V časti **Assets** klikni na `PropWash-…-windows.zip` a počkaj, kým sa stiahne.
 3. Klikni naň pravým tlačidlom, zvoľ **Extrahovať všetko** a vyber priečinok, napríklad `Dokumenty\Prop Wash`. Nedávaj ho do `Program Files`, tam by sa hra nemohla sama aktualizovať.
 4. V priečinku spusti `PropWash.exe`. Ak sa objaví modré okno **Systém Windows ochránil váš počítač**, klikni na **Ďalšie informácie** a potom na tlačidlo, ktoré hru aj tak spustí. Hra nie je podpísaná, preto sa Windows pýta.
 5. Prvé spustenie trvá o niečo dlhšie.
+
+**Inštalácia bez rozbaľovania:** stiahni si len [Update.cmd](https://github.com/palkinator/prop-wash/releases/latest/download/Update.cmd), ulož ho do nového prázdneho priečinka a spusti. Stiahne do neho celú hru.
 
 **Ovládanie:** 3D myš, Xbox ovládač aj RC vysielačku stačí pripojiť cez USB, hra si ich nájde sama. Niektoré vysielačky treba raz nastaviť, pozri [RC vysielačka](#rc-vysielačka). 3D myš funguje aj bez programu 3DxWare. Dá sa lietať aj klávesnicou. Obraz do headsetu opisuje časť [Okuliare Meta Quest 2](#okuliare-meta-quest-2).
 
@@ -17,11 +19,8 @@ Treba Windows 10 alebo 11 (64-bitový), grafickú kartu s aktuálnymi ovládačm
 
 ### Aktualizácia
 Zavri hru a dvakrát klikni na `Update.cmd` v jej priečinku. Porovná tvoju verziu s najnovšou na GitHube, a ak je tam novšia, stiahne ju a vymení. Lety, časy a nastavenia ostanú.
-- Ak je na počítači nástroj `gh` a si v ňom prihlásený (`gh auth login`), ide to samo.
-- Inak sa otvorí stránka v prehliadači: prihlás sa na GitHub, klikni na `PropWash-…-windows.zip` a okno aktualizácie nechaj otvorené. Stiahnutý súbor si nájde a nainštaluje.
 - Ak sa Windows spýta, či súbor z internetu spustiť, potvrď to.
-
-`Update.cmd` sa dá stiahnuť z tej istej stránky aj samostatne. V prázdnom priečinku stiahne celú hru.
+- Ak GitHub aktualizácii neodpovie, otvorí sa stránka v prehliadači. Klikni na nej na `PropWash-…-windows.zip` a okno aktualizácie nechaj otvorené. Stiahnutý súbor si nájde a nainštaluje.
 
 ### Odinštalovanie
 Zmaž priečinok s hrou. Lety, časy a nastavenia sú inde, v `%APPDATA%\Godot\app_userdata\Prop Wash`. Tento priečinok zmaž len vtedy, ak ich už nechceš. Keď ho na novom počítači nahradíš tým zo starého, prenesieš ich.
@@ -263,3 +262,6 @@ Kvalitu vyberie hra pri prvom spustení podľa grafiky, v nastaveniach ju zmení
 
 ## Tlačidlá 1 až 4 a Menu otvárajú okná 3Dconnexion?
 Raz spusti v PowerShelli `tools\3dx-buttons-in-game.ps1`. Vypne ich len v tejto hre, `-Undo` to vráti.
+
+---
+Hra je postavená na [Godot Engine](https://godotengine.org/license) (licencia MIT). Písma a ich licencie sú vo `FONTS.txt`.

@@ -14,23 +14,23 @@ $work = Join-Path $env:TEMP ('PropWash-update-' + [guid]::NewGuid().ToString('N'
 function Read-Version([string]$text) { if ($text -match '(\d+(\.\d+){1,3})') { [version]$Matches[1] } else { [version]'0.0' } }
 function Test-Running { @(Get-Process PropWash -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count -gt 0 }
 
-# 1. the page of the newest version, for everybody if the project is public
+# 1. the newest version, open to everybody
 function Get-Public {
   try { $r = Invoke-RestMethod $api -UseBasicParsing -TimeoutSec 20 } catch { if ($_.Exception.Response) { return $null }; throw 'GitHub cannot be reached. Is this computer online?' }
   @{ Release = $r; Get = { param($asset, $file) & curl.exe -L --fail --progress-bar -o $file $asset.browser_download_url; if ($LASTEXITCODE) { throw 'The download was interrupted.' } } }
 }
-# 2. the same with GitHub's own tool, if it is installed and signed in
+# 2. the same with GitHub's own tool, if it is installed and signed in: GitHub answers strangers only 60 times an hour
 function Get-Signed {
   if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { return $null }
   $ErrorActionPreference = 'Continue'; $text = & gh api "repos/$repo/releases/latest" 2>$null; if ($LASTEXITCODE -or -not $text) { return $null }
   @{ Release = ($text -join "`n" | ConvertFrom-Json); Get = { param($asset, $file) & gh release download $script:tag --repo $repo --pattern $asset.name --output $file; if ($LASTEXITCODE) { throw 'The download was interrupted.' } } }
 }
-# 3. the browser, where the player is signed in: this program waits for the file and does the rest
+# 3. the browser: this program waits for the file and does the rest
 function Get-Browser {
   $down = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
-  Write-Host "`nThe project is private, so the browser has to download it. Its page opens now."
+  Write-Host "`nGitHub does not answer this program, so the browser has to download the game. Its page opens now."
   Write-Host "  If it shows a newer version than $(if ($have -gt [version]'0.0') { $have } else { 'yours' }), click PropWash-...-windows.zip there and leave this window open."
-  Write-Host "  If you see 404, sign in to GitHub first. If there is nothing newer, close this window."
+  Write-Host "  If there is nothing newer, close this window."
   Start-Process $page; Write-Host "`nWaiting for the file in $down ..."
   while ($true) {
     foreach ($f in @(Get-ChildItem $down -Filter 'PropWash-*-windows*.zip' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)) {

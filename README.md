@@ -23,17 +23,22 @@ Návod po slovensky: [NAVOD.md, Inštalácia](NAVOD.md#inštalácia).
 
 Windows 10 or 11 (64-bit), a graphics card with up-to-date drivers and about 300 MB of space. Nothing else has to be installed.
 
-1. Sign in to GitHub and open the [latest release](https://github.com/palkinator/prop-wash/releases/latest). The project is private, without signing in the page answers 404.
+1. Open the [latest release](https://github.com/palkinator/prop-wash/releases/latest). No account is needed.
 2. Under **Assets** click `PropWash-…-windows.zip`.
 3. Right-click the file, **Extract All**, and choose a folder, for example `Documents\Prop Wash`. Not `Program Files`, the game could not be updated there.
 4. Run `PropWash.exe`. If Windows says that it protected your PC, choose **More info**, **Run anyway**: the program is not signed.
 
+Or without unpacking: save [Update.cmd](https://github.com/palkinator/prop-wash/releases/latest/download/Update.cmd) in a new, empty folder and run it. It downloads the whole game into that folder.
+
 A 3D mouse, an Xbox controller or a transmitter only has to be plugged in; 3DxWare is not needed. To remove the game, delete its folder. Flights, times and settings lie in `%APPDATA%\Godot\app_userdata\Prop Wash`.
 
 ## Update
-Close the game and double-click `Update.cmd` next to it. It compares the game with the latest release, downloads that and replaces the files. While the project is private it uses the GitHub CLI if that is signed in, otherwise the browser. In an empty folder it downloads the whole game.
+Close the game and double-click `Update.cmd` next to it. It compares the game with the latest release, downloads that and replaces the files. If GitHub does not answer it, it opens the page in the browser and waits for the file you download there.
 
 ## Build
 Windows, .NET SDK 10 and Godot 4.8 (.NET version). Put the Godot export templates into `tools/templates`, then run `Build.ps1`. The game appears in `dist\Prop Wash`; `Build.ps1 -Zip` also packs it for a release. The number of the version is `config/version` in `project.godot`.
 
 Tests: `dotnet run -c Release --project tests/fly`, the same with `tests/city`, `tests/school`, `tests/race`, `tests/hunt`, `tests/work`, `tests/forge` (games in the foundry) and `tests/film` (replays); `tests/fpv` flies drawn lines through the city and the foundry; most take the name of a part, so the parts can run side by side. The program tests itself with `PropWash.exe -- --uitest folder part`, parts: fly, crash, menu, pad, radio, osd, settings, city, school0 to school4, race0 to race4, game0 to game12, forge, replay0 to replay2. `PropWash.exe -- --pad 60` shows which sticks and buttons of a controller arrive. After a change of the flight controller, a course or something solid near one, check and if necessary record the opponents again: `dotnet run -c Release --project tests/race -- rivals`, then `-- --record game/rivals.bin [courses]`. The physics (`sim/`) is plain C# and needs no Godot. `tests/xr/run.sh folder -- --uitest folder goggles` runs the game with a stand-in headset that keeps the pictures it gets.
+
+## Made with
+[Godot Engine](https://godotengine.org/license), MIT licence, and fonts under the SIL Open Font License, see [docs/FONTS.txt](docs/FONTS.txt).
